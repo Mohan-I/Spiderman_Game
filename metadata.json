@@ -1,0 +1,6 @@
+{
+  "name": "Spider-Man: Rooftop Recon",
+  "description": "A 2D tactical web-slinging action-platformer rewarding exploration, stealth flanking, and strategic resource management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

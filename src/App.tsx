@@ -682,6 +682,9 @@ export default function App() {
               alt="Mad Brained"
               className="max-h-[45vh] w-full object-contain"
             />
+            <p className="mt-2 font-mono-num text-[10px] tracking-[0.28em] text-slate-500">
+              Developed By Mohan Yadav
+            </p>
             <div className="mt-8 h-px w-32 overflow-hidden bg-slate-700">
               <div className="h-full w-1/2 animate-[splash-progress_1.2s_ease-in-out_infinite] bg-red-500" />
             </div>

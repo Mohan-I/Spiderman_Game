@@ -454,7 +454,7 @@ export default function App() {
 
                   <div className="mt-5 flex items-center justify-between border-t border-slate-800 pt-3 text-[11px] text-slate-400">
                     <span>{hud.assetsReady ? 'READY TO DEPLOY' : 'PREPARING YOUR LOADOUT'}</span>
-                    <span className="font-mono-num">5 SECTORS · 5 BOSSES</span>
+                    <span className="font-mono-num">MADE BY MOHAN YADAV</span>
                   </div>
                   {loadError && (
                     <p role="alert" className="mt-3 text-xs text-rose-400">

@@ -291,6 +291,15 @@ class SoundEngine {
     this.playTone(165, 290, 0.35, 'square', 0.09, 0.45);
   }
 
+  public bombDrop() {
+    this.playTone(580, 260, 0.16, 'sine', 0.1);
+  }
+
+  public bombExplode() {
+    this.playNoise(0.24, 340, 0.18);
+    this.playTone(135, 48, 0.25, 'sawtooth', 0.14, 0);
+  }
+
   public gameOver() {
     this.playTone(330, 220, 0.22, 'sawtooth', 0.12, 0);
     this.playTone(220, 110, 0.35, 'sawtooth', 0.12, 0.18);

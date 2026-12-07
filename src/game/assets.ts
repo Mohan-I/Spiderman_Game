@@ -154,9 +154,93 @@ export const TILE_PATHS: Record<string, string> = {
 
 export const GUI_PATHS = {
   titleLogo: '/assets/aistudio/spiderman_bbf4a7ca.png',
+  menuBg: '/assets/aistudio/background_84e91b69.png',
+  gameOverBg: '/assets/aistudio/GameOver_b9373a24.jpg',
+  victoryBg: '/assets/aistudio/end_4a8dbabb.jpg',
   moon: '/assets/aistudio/moon_b3a80bc6.png',
   comboBadge: '/assets/aistudio/combo_f87455bc.png',
+  maskIcon: '/assets/aistudio/Pixel_Art_Spider-Man_26b0d903.png',
+  spiderLogo: '/assets/aistudio/spider-svgrepo-com_44932ab3.png',
+  webOverlay: '/assets/aistudio/spiderman-web-svgrepo-com_5aa4ef27.png',
 } as const;
+
+export const COMPUTER_PATHS = {
+  deskPc: '/assets/aistudio/original-769f481c53b711fdcc153b7a8fce595b_fa3403ca.png',
+  crt1: '/assets/aistudio/1_362f8558.png',
+  crt2: '/assets/aistudio/2_8ed1f831.png',
+  crt3: '/assets/aistudio/3_c4bd932d.png',
+  crt4: '/assets/aistudio/4_93b7c48f.png',
+  crt5: '/assets/aistudio/5_18c1cadd.png',
+  display: '/assets/aistudio/Display_3a04f790.png',
+  oscTiles: '/assets/aistudio/Oscilloscope_tiles_297ed11d.png',
+  oscSine: '/assets/aistudio/Oscilloscope_sine_fa8472d2.png',
+  oscSine2: '/assets/aistudio/Oscilloscope_sine2_9f50707d.png',
+  loadingPart: '/assets/aistudio/Loading_part_72cb821d.png',
+  folder: '/assets/aistudio/Folder_256b95db.png',
+  folder2: '/assets/aistudio/Folder2_2b3f7d84.png',
+  arrows: '/assets/aistudio/Arrows_fa5b3293.png',
+  accessDenied: '/assets/aistudio/Access_denied_0641e8d3.png',
+  accessGranted: '/assets/aistudio/Access_granted_a42af178.png',
+} as const;
+
+export interface StoryScene {
+  id: number;
+  image: string;
+  tag: string;
+  headline: string;
+  caption: string;
+}
+
+export const STORY_SCENES: StoryScene[] = [
+  {
+    id: 1,
+    image: '/assets/aistudio/scene1_c4104db4.jpg',
+    tag: 'PANEL 01 · MIDTOWN WATCH',
+    headline: 'A Shadow in the Rain',
+    caption:
+      'Peter scans the stormy skyline—Venom is loose across New York, stalking every rooftop.',
+  },
+  {
+    id: 2,
+    image: '/assets/aistudio/scene2_107721de.jpg',
+    tag: 'PANEL 02 · BROKEN TRUCE',
+    headline: 'An Unwelcome Reunion',
+    caption:
+      'Eddie Brock intercepts Spider-Man mid-patrol. Oscorp mercenaries and street gangs have locked down five sectors.',
+  },
+  {
+    id: 3,
+    image: '/assets/aistudio/scene3_ae81a18d.jpg',
+    tag: 'PANEL 03 · SYMBIOTE RISING',
+    headline: 'Dark Homecoming',
+    caption:
+      'The symbiote surges back to full strength atop St. Patrick’s Bell Tower, daring Spider-Man to climb.',
+  },
+  {
+    id: 4,
+    image: '/assets/aistudio/scene4_f46edc93.jpg',
+    tag: 'PANEL 04 · THE GAUNTLET',
+    headline: 'Five Sectors to Cross',
+    caption:
+      'Shinobi captains, Gorgon Medusa, and armed syndicate crews stand between Spider-Man and the Bell Tower.',
+  },
+  {
+    id: 5,
+    image: '/assets/aistudio/scene5_496bb9b7.jpg',
+    tag: 'PANEL 05 · SPIDER-SENSE BLIND',
+    headline: 'No Early Warning',
+    caption:
+      'Venom slips past Spider-Sense—only sharp web-binds, aerial flanks, and sonic bells can stun the symbiote.',
+  },
+  {
+    id: 6,
+    image: '/assets/aistudio/scene6_2a05bb40.jpg',
+    tag: 'PANEL 06 · ROOFTOP RECON',
+    headline: 'Into the Storm',
+    caption:
+      'Collect Oscorp Data Cores, crack chests for Artifact Cards, and stop Venom before midnight.',
+  },
+];
 
 export const BG_LAYER_PATHS = {
   sky: '/assets/aistudio/1_de05fe40.png',
@@ -230,6 +314,11 @@ export const GORGON_BOSS_SHEETS = {
   SPECIAL: { url: '/assets/aistudio/Special_8289061d.png', frames: 5 },
   HURT: { url: '/assets/aistudio/Hurt_590ca585.png', frames: 3 },
   DEAD: { url: '/assets/aistudio/Dead_451c0a4f.png', frames: 3 },
+} as const;
+
+export const DRONE_SHEETS = {
+  WALK_SCAN: { url: '/assets/aistudio/Walk_scan_61764113.png', frames: 8 },
+  BOMB: { url: '/assets/aistudio/Bomb_df3d009e.png', frames: 6 },
 } as const;
 
 export const VENOM_SHEET_URL = '/assets/aistudio/Venom_d81956cc.png';
@@ -398,11 +487,19 @@ export interface StripAsset {
   frames: number;
 }
 
+export interface OptionalStripAsset {
+  img: HTMLImageElement | null;
+  frames: number;
+}
+
 export interface LoadedAssets {
   spidermanSheet: HTMLCanvasElement;
   titleLogo: HTMLImageElement;
   moon: HTMLImageElement;
   comboBadge: HTMLImageElement;
+  maskIcon: HTMLImageElement;
+  spiderLogo: HTMLImageElement;
+  webOverlay: HTMLImageElement;
   venomSheet: HTMLImageElement;
   bgLayers: Record<keyof typeof BG_LAYER_PATHS, HTMLImageElement>;
   tiles: Record<string, HTMLImageElement>;
@@ -412,7 +509,9 @@ export interface LoadedAssets {
   punk: Record<keyof typeof PUNK_SHEETS, StripAsset>;
   shinobiBoss: Record<keyof typeof SHINOBI_BOSS_SHEETS, StripAsset>;
   gorgonBoss: Record<keyof typeof GORGON_BOSS_SHEETS, StripAsset>;
+  drone: Record<keyof typeof DRONE_SHEETS, OptionalStripAsset>;
   props: Record<keyof typeof PROP_PATHS, HTMLImageElement>;
+  computer: Record<keyof typeof COMPUTER_PATHS, HTMLImageElement>;
   crystalFrames: HTMLImageElement[];
   energyVfxFrames: HTMLImageElement[];
 }
@@ -422,6 +521,15 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Failed to load ${url}`));
+    img.src = url;
+  });
+}
+
+function loadOptionalImage(url: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
     img.src = url;
   });
 }
@@ -436,6 +544,18 @@ async function loadStripRecord<T extends Record<string, { url: string; frames: n
     ] as const)
   );
   return Object.fromEntries(entries) as Record<keyof T, StripAsset>;
+}
+
+async function loadOptionalStripRecord<T extends Record<string, { url: string; frames: number }>>(
+  record: T
+): Promise<Record<keyof T, OptionalStripAsset>> {
+  const entries = await Promise.all(
+    Object.entries(record).map(async ([k, cfg]) => [
+      k,
+      { img: await loadOptionalImage(cfg.url), frames: cfg.frames },
+    ] as const)
+  );
+  return Object.fromEntries(entries) as Record<keyof T, OptionalStripAsset>;
 }
 
 /**
@@ -534,6 +654,9 @@ export async function loadAllGameAssets(): Promise<LoadedAssets> {
     titleLogo,
     moon,
     comboBadge,
+    maskIcon,
+    spiderLogo,
+    webOverlay,
     venomSheet,
     bgLayerEntries,
     tileEntries,
@@ -543,13 +666,18 @@ export async function loadAllGameAssets(): Promise<LoadedAssets> {
     punk,
     shinobiBoss,
     gorgonBoss,
+    drone,
     propEntries,
+    computerEntries,
     crystalFrames,
     energyVfxFrames,
   ] = await Promise.all([
     loadImage(GUI_PATHS.titleLogo),
     loadImage(GUI_PATHS.moon),
     loadImage(GUI_PATHS.comboBadge),
+    loadImage(GUI_PATHS.maskIcon),
+    loadImage(GUI_PATHS.spiderLogo),
+    loadImage(GUI_PATHS.webOverlay),
     loadImage(VENOM_SHEET_URL),
     Promise.all(
       Object.entries(BG_LAYER_PATHS).map(async ([k, url]) => [k, await loadImage(url)] as const)
@@ -565,8 +693,12 @@ export async function loadAllGameAssets(): Promise<LoadedAssets> {
     loadStripRecord(PUNK_SHEETS),
     loadStripRecord(SHINOBI_BOSS_SHEETS),
     loadStripRecord(GORGON_BOSS_SHEETS),
+    loadOptionalStripRecord(DRONE_SHEETS),
     Promise.all(
       Object.entries(PROP_PATHS).map(async ([k, url]) => [k, await loadImage(url)] as const)
+    ),
+    Promise.all(
+      Object.entries(COMPUTER_PATHS).map(async ([k, url]) => [k, await loadImage(url)] as const)
     ),
     Promise.all(CRYSTAL_FRAME_PATHS.map((url) => loadImage(url))),
     Promise.all(ENERGY_VFX_PATHS.map((url) => loadImage(url))),
@@ -585,12 +717,19 @@ export async function loadAllGameAssets(): Promise<LoadedAssets> {
     keyof typeof PROP_PATHS,
     HTMLImageElement
   >;
+  const computer = Object.fromEntries(computerEntries) as Record<
+    keyof typeof COMPUTER_PATHS,
+    HTMLImageElement
+  >;
 
   return {
     spidermanSheet,
     titleLogo,
     moon,
     comboBadge,
+    maskIcon,
+    spiderLogo,
+    webOverlay,
     venomSheet,
     bgLayers,
     tiles,
@@ -600,7 +739,9 @@ export async function loadAllGameAssets(): Promise<LoadedAssets> {
     punk,
     shinobiBoss,
     gorgonBoss,
+    drone,
     props,
+    computer,
     crystalFrames,
     energyVfxFrames,
   };

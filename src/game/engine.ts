@@ -14,6 +14,7 @@ import {
   BreakableCrate,
   ChestEntity,
   Collectible,
+  DroneEntity,
   EnemyEntity,
   EnemyProjectile,
   FloatingText,
@@ -90,6 +91,18 @@ export class SpiderGameEngine {
   private sectorTime = 0;
   private totalTime = 0;
   private failReason = '';
+  private sectorEntrySnapshot: {
+    score: number;
+    stealthTakedowns: number;
+    bossesDefeated: number;
+    maxHp: number;
+    maxWebAmmo: number;
+    webRechargeTime: number;
+    stealthBonusMultiplier: number;
+    aegisShield: boolean;
+    artifacts: ArtifactId[];
+    hp: number;
+  } | null = null;
 
   // Player Physics & Combat
   private player = {
@@ -102,6 +115,11 @@ export class SpiderGameEngine {
     facing: 1 as 1 | -1,
     grounded: false,
     onWall: 0 as -1 | 0 | 1,
+    wallStickReleaseTimer: 0,
+    wallCoyoteTimer: 0,
+    wallCoyoteDir: 0 as -1 | 0 | 1,
+    wallKickIgnoreTimer: 0,
+    wallKickIgnoreDir: 0 as -1 | 0 | 1,
     coyoteTimer: 0,
     jumpBuffer: 0,
     dropThroughTimer: 0,
@@ -122,6 +140,7 @@ export class SpiderGameEngine {
     swingAngle: 0,
     swingAngVel: 0,
     restTimer: 0,
+    stuckStateTimer: 0,
   };
 
   private spiderSenseTimer = 0;
@@ -129,6 +148,7 @@ export class SpiderGameEngine {
 
   // Entities
   private enemies: EnemyEntity[] = [];
+  private drones: DroneEntity[] = [];
   private boss!: BossEntity;
   private collectibles: Collectible[] = [];
   private chests: ChestEntity[] = [];
@@ -144,12 +164,18 @@ export class SpiderGameEngine {
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
 
-  // Camera & Atmosphere
+  // Camera, CRT Terminal Overlay & Atmosphere
   private camX = 0;
   private camY = 0;
   private shakeTimer = 0;
   private shakeIntensity = 0;
   private worldTime = 0;
+  private crtOverlay: {
+    label: string;
+    elapsed: number;
+    duration: number;
+    granted: boolean;
+  } | null = null;
   private rainDrops: { x: number; y: number; len: number; speed: number; alpha: number }[] = [];
   private lightningTimer = 4.2;
   private flashAlpha = 0;
@@ -230,6 +256,46 @@ export class SpiderGameEngine {
     this.sectors = createSectors();
     this.loadSector(0, true);
     this.gameState = 'PLAYING';
+    sound.setBgmState('PLAYING');
+    this.emitHud();
+  }
+
+  public openStoryIntro() {
+    sound.unlock();
+    sound.startBgm(true);
+    sound.setBgmState('PAUSED');
+    this.gameState = 'STORY_INTRO';
+    this.emitHud();
+  }
+
+  public returnToTitleMenu() {
+    sound.setBgmState('PAUSED');
+    this.gameState = 'TITLE_MENU';
+    this.emitHud();
+  }
+
+  public restartSector() {
+    if (!this.sector) return;
+    sound.unlock();
+    if (this.sectorEntrySnapshot) {
+      const snap = this.sectorEntrySnapshot;
+      this.score = snap.score;
+      this.stealthTakedowns = snap.stealthTakedowns;
+      this.bossesDefeated = snap.bossesDefeated;
+      this.maxHp = snap.maxHp;
+      this.maxWebAmmo = snap.maxWebAmmo;
+      this.webRechargeTime = snap.webRechargeTime;
+      this.stealthBonusMultiplier = snap.stealthBonusMultiplier;
+      this.aegisShield = snap.aegisShield;
+      this.artifacts = [...snap.artifacts];
+      this.player.hp = snap.hp;
+    }
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.failReason = '';
+    this.loadSector(this.sectorIndex, this.sectorEntrySnapshot === null, true);
+    this.gameState = 'PLAYING';
+    sound.setBgmState('PLAYING');
     this.emitHud();
   }
 
@@ -307,7 +373,7 @@ export class SpiderGameEngine {
     this.addFloatingText(x, y - 6, meta.bonusText, '#bae6fd');
   }
 
-  private loadSector(index: number, resetStats: boolean) {
+  private loadSector(index: number, resetStats: boolean, preserveSnapshotHp = false) {
     this.sectorIndex = index;
     const template = this.sectors[index];
     this.sector = template;
@@ -345,6 +411,27 @@ export class SpiderGameEngine {
       hitFlashTimer: 0,
       deadTimer: 0,
       shielding: false,
+    }));
+
+    this.drones = template.anchors.map((a, idx) => ({
+      id: `drone-${a.id}`,
+      anchorId: a.id,
+      x: a.x - 20,
+      y: a.y - 24,
+      w: 40,
+      h: 32,
+      homeX: a.x,
+      homeY: a.y - 8,
+      vx: idx % 2 === 0 ? 42 : -42,
+      facing: idx % 2 === 0 ? 1 : -1,
+      hp: 2,
+      maxHp: 2,
+      animTime: idx * 0.45,
+      bombCooldown: 0.9 + (idx % 3) * 0.45,
+      telegraphTimer: 0,
+      webTimer: 0,
+      hitFlashTimer: 0,
+      destroyed: false,
     }));
 
     const bc = template.boss;
@@ -390,10 +477,19 @@ export class SpiderGameEngine {
     this.player.facing = 1;
     this.player.grounded = false;
     this.player.onWall = 0;
+    this.player.wallStickReleaseTimer = 0;
+    this.player.wallCoyoteTimer = 0;
+    this.player.wallCoyoteDir = 0;
+    this.player.wallKickIgnoreTimer = 0;
+    this.player.wallKickIgnoreDir = 0;
     this.player.coyoteTimer = 0;
     this.player.jumpBuffer = 0;
     this.player.dropThroughTimer = 0;
-    this.player.hp = resetStats ? this.maxHp : Math.min(this.maxHp, this.player.hp + 1);
+    this.player.hp = preserveSnapshotHp
+      ? this.player.hp
+      : resetStats
+      ? this.maxHp
+      : Math.min(this.maxHp, this.player.hp + 1);
     this.player.webAmmo = this.maxWebAmmo;
     this.player.webRechargeTimer = 0;
     this.player.invulnTimer = 0.5;
@@ -402,9 +498,27 @@ export class SpiderGameEngine {
     this.player.action = 'IDLE';
     this.player.actionTimer = 0;
     this.player.attackStep = 0;
+    this.player.attackHitIds.clear();
     this.player.comboWindowTimer = 0;
     this.player.swingAnchor = null;
     this.player.restTimer = 0;
+    this.player.stuckStateTimer = 0;
+    this.crtOverlay = null;
+
+    if (!preserveSnapshotHp) {
+      this.sectorEntrySnapshot = {
+        score: this.score,
+        stealthTakedowns: this.stealthTakedowns,
+        bossesDefeated: this.bossesDefeated,
+        maxHp: this.maxHp,
+        maxWebAmmo: this.maxWebAmmo,
+        webRechargeTime: this.webRechargeTime,
+        stealthBonusMultiplier: this.stealthBonusMultiplier,
+        aegisShield: this.aegisShield,
+        artifacts: [...this.artifacts],
+        hp: this.player.hp,
+      };
+    }
 
     this.camX = Math.max(0, this.player.x - VIEW_W * 0.35);
     this.camY = Math.max(0, this.player.y - VIEW_H * 0.55);
@@ -515,6 +629,7 @@ export class SpiderGameEngine {
     this.updateProjectiles(dt);
     this.updateEnemyProjectiles(dt);
     this.updateEnemies(dt);
+    this.updateDrones(dt);
     this.updateBoss(dt);
     this.updateChests(dt);
     this.updateInteractiveObjects(dt);
@@ -522,6 +637,17 @@ export class SpiderGameEngine {
     this.updateParticlesAndText(dt);
     this.updateCamera(dt);
     this.checkWinLoss();
+
+    if (this.crtOverlay) {
+      this.crtOverlay.elapsed += dt;
+      if (!this.crtOverlay.granted && this.crtOverlay.elapsed >= 1.25) {
+        this.crtOverlay.granted = true;
+        sound.collectCore();
+      }
+      if (this.crtOverlay.elapsed >= this.crtOverlay.duration) {
+        this.crtOverlay = null;
+      }
+    }
 
     this.justPressed.clear();
 
@@ -541,6 +667,9 @@ export class SpiderGameEngine {
     if (p.dropThroughTimer > 0) p.dropThroughTimer = Math.max(0, p.dropThroughTimer - dt);
     if (p.comboWindowTimer > 0) p.comboWindowTimer = Math.max(0, p.comboWindowTimer - dt);
     if (p.restTimer > 0) p.restTimer = Math.max(0, p.restTimer - dt);
+    if (p.actionTimer > 0) p.actionTimer = Math.max(0, p.actionTimer - dt);
+    if (p.wallCoyoteTimer > 0) p.wallCoyoteTimer = Math.max(0, p.wallCoyoteTimer - dt);
+    if (p.wallKickIgnoreTimer > 0) p.wallKickIgnoreTimer = Math.max(0, p.wallKickIgnoreTimer - dt);
 
     // Passive web regeneration
     if (p.webAmmo < this.maxWebAmmo) {
@@ -559,7 +688,12 @@ export class SpiderGameEngine {
     const moveDown = this.isDown('KeyS', 'ArrowDown');
     const moveDir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
 
-    const jumpPressed = this.isJustPressed('Space', 'KeyW', 'ArrowUp');
+    // While clinging to a wall, W/Up climbs smoothly upward instead of triggering an accidental wall-kick
+    const spacePressed = this.isJustPressed('Space');
+    const upPressed = this.isJustPressed('KeyW', 'ArrowUp');
+    const wallKickFromUp = p.onWall !== 0 && !p.grounded && upPressed && moveDir === -p.onWall;
+    const jumpPressed =
+      spacePressed || (p.onWall === 0 && upPressed) || wallKickFromUp;
     if (jumpPressed) {
       p.jumpBuffer = 0.14;
     } else if (p.jumpBuffer > 0) {
@@ -679,14 +813,13 @@ export class SpiderGameEngine {
 
     // Active attack hitbox check
     if (p.action === 'ATTACK_1' || p.action === 'ATTACK_2' || p.action === 'ATTACK_3') {
-      p.actionTimer -= dt;
-      this.checkMeleeHits();
-      if (p.actionTimer <= 0) {
+      if (p.actionTimer > 0 && p.hurtTimer <= 0) {
+        this.checkMeleeHits();
+      } else {
         p.action = p.grounded ? 'IDLE' : 'FALL';
       }
-    } else if (p.action === 'WEB_SHOOT') {
-      p.actionTimer -= dt;
-      if (p.actionTimer <= 0) p.action = p.grounded ? 'IDLE' : 'FALL';
+    } else if (p.action === 'WEB_SHOOT' && p.actionTimer <= 0) {
+      p.action = p.grounded ? 'IDLE' : 'FALL';
     }
 
     // Horizontal movement (affected by Gorgon slow if active)
@@ -697,6 +830,14 @@ export class SpiderGameEngine {
       p.vx *= Math.pow(0.08, dt);
     } else if (p.restTimer > 0) {
       p.vx = 0;
+    } else if (p.onWall !== 0 && !p.grounded) {
+      // Keep Spider-Man hugged to the wall until peel-off completes
+      if (moveDir === -p.onWall && p.wallStickReleaseTimer >= 0.06) {
+        p.vx = moveDir * maxRun * 0.65;
+      } else {
+        p.vx = 0;
+      }
+      if (p.actionTimer <= 0) p.facing = p.onWall;
     } else {
       if (moveDir !== 0) {
         p.vx += moveDir * MOVE_ACCEL * speedScale * dt;
@@ -711,15 +852,15 @@ export class SpiderGameEngine {
       }
     }
 
-    // Gravity & Wall-Cling / Climb
+    // Gravity & Sticky Wall-Cling / Climb
     if (p.onWall !== 0 && !p.grounded && p.hurtTimer <= 0) {
       if (moveUp) {
-        p.vy = -WALL_CLIMB_SPEED;
+        p.vy = -WALL_CLIMB_SPEED * 1.14;
       } else if (moveDown) {
         p.vy = WALL_SLIDE_SPEED * 2.2;
       } else {
-        p.vy = Math.min(p.vy, WALL_SLIDE_SPEED);
-        if (p.vy > 0) p.vy = WALL_SLIDE_SPEED * 0.55;
+        // Spider-Man adheres smoothly to vertical walls!
+        p.vy = 0;
       }
     } else {
       p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
@@ -735,29 +876,44 @@ export class SpiderGameEngine {
         p.jumpBuffer = 0;
         sound.jump();
         this.spawnBurst(p.x + p.w / 2, p.y + p.h, '#94a3b8', 5);
-      } else if (p.onWall !== 0) {
+      } else if (p.onWall !== 0 || p.wallCoyoteTimer > 0) {
+        const kickWall = (p.onWall !== 0 ? p.onWall : p.wallCoyoteDir) as -1 | 1;
         p.vy = -JUMP_SPEED * 0.96;
-        p.vx = -p.onWall * 310;
-        p.facing = (-p.onWall) as 1 | -1;
+        p.vx = -kickWall * 315;
+        p.facing = (-kickWall) as 1 | -1;
         p.onWall = 0;
+        p.wallCoyoteTimer = 0;
+        p.wallStickReleaseTimer = 0;
+        p.wallKickIgnoreDir = kickWall;
+        p.wallKickIgnoreTimer = 0.14;
         p.jumpBuffer = 0;
         sound.wallKick();
         this.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#cbd5e1', 7);
       }
     }
 
-    // Variable jump cut
-    if (!this.isDown('Space', 'KeyW', 'ArrowUp') && p.vy < -180 && p.actionTimer <= 0) {
+    // Variable jump cut (skip while wall-climbing)
+    if (
+      p.onWall === 0 &&
+      !this.isDown('Space', 'KeyW', 'ArrowUp') &&
+      p.vy < -180 &&
+      p.actionTimer <= 0
+    ) {
       p.vy *= 0.92;
     }
 
+    const prevOnWall = p.onWall;
+
     // Integrate & collide X then Y
     p.x += p.vx * dt;
-    this.resolveHorizontalCollisions(moveDir);
+    this.resolveHorizontalCollisions(dt, moveDir, prevOnWall);
 
     const wasGrounded = p.grounded;
     p.y += p.vy * dt;
     this.resolveVerticalCollisions();
+
+    // Smooth rooftop corner mantle when climbing up to a wall's top edge
+    this.tryWallCornerMantle(prevOnWall, moveDir, moveUp);
 
     if (wasGrounded && !p.grounded && p.vy >= 0) {
       p.coyoteTimer = 0.11;
@@ -768,9 +924,16 @@ export class SpiderGameEngine {
       p.action = 'HURT';
     } else if (p.restTimer > 0) {
       p.action = 'CROUCH_REST';
-    } else if (p.actionTimer <= 0) {
+    } else if (
+      p.actionTimer <= 0 ||
+      p.action === 'HURT' ||
+      p.action === 'CROUCH_REST' ||
+      (p.action === 'SWING' && !p.swingAnchor)
+    ) {
+      p.actionTimer = 0;
       if (p.onWall !== 0 && !p.grounded) {
-        p.action = moveUp ? 'WALL_CLIMB' : 'WALL_CLING';
+        p.facing = p.onWall;
+        p.action = moveUp || moveDown ? 'WALL_CLIMB' : 'WALL_CLING';
       } else if (!p.grounded) {
         p.action = p.vy < 40 ? 'JUMP' : 'FALL';
       } else if (Math.abs(p.vx) > 22) {
@@ -778,6 +941,30 @@ export class SpiderGameEngine {
       } else {
         p.action = 'IDLE';
       }
+    }
+
+    // 2-second stuck-state failsafe: smoothly recover back to idle/normal if trapped in any transient state
+    if (
+      p.action === 'HURT' ||
+      p.action === 'ATTACK_1' ||
+      p.action === 'ATTACK_2' ||
+      p.action === 'ATTACK_3' ||
+      p.action === 'WEB_SHOOT' ||
+      p.action === 'CROUCH_REST'
+    ) {
+      p.stuckStateTimer += dt;
+      if (p.stuckStateTimer >= 2.0) {
+        p.hurtTimer = 0;
+        p.actionTimer = 0;
+        p.restTimer = 0;
+        p.swingAnchor = null;
+        p.onWall = 0;
+        p.attackHitIds.clear();
+        p.stuckStateTimer = 0;
+        p.action = p.grounded ? 'IDLE' : 'FALL';
+      }
+    } else {
+      p.stuckStateTimer = 0;
     }
   }
 
@@ -892,34 +1079,68 @@ export class SpiderGameEngine {
     return hits;
   }
 
-  private resolveHorizontalCollisions(moveDir: number) {
+  private probeWallAdjacent(dir: -1 | 1): boolean {
     const p = this.player;
     const ts = this.sector.tileSize;
-    p.onWall = 0;
+    const maxW = (this.sector.cols - 1) * ts - p.w;
+    if (dir === -1 && p.x <= ts + 2.5) return true;
+    if (dir === 1 && p.x >= maxW - 2.5) return true;
+
+    const probe: Rect = {
+      x: dir === -1 ? p.x - 3 : p.x + p.w,
+      y: p.y + 8,
+      w: 3,
+      h: Math.max(12, p.h - 18),
+    };
+    return this.getOverlappingSolidTiles(probe).length > 0;
+  }
+
+  private resolveHorizontalCollisions(
+    dt: number,
+    moveDir: number,
+    prevOnWall: -1 | 0 | 1
+  ) {
+    const p = this.player;
+    const ts = this.sector.tileSize;
+    let touchedWall: -1 | 0 | 1 = 0;
 
     if (p.x < ts) {
       p.x = ts;
       p.vx = 0;
-      if (!p.grounded && moveDir < 0) p.onWall = -1;
+      if (!p.grounded) touchedWall = -1;
     }
     const maxW = (this.sector.cols - 1) * ts - p.w;
     if (p.x > maxW) {
       p.x = maxW;
       p.vx = 0;
-      if (!p.grounded && moveDir > 0) p.onWall = 1;
+      if (!p.grounded) touchedWall = 1;
     }
 
     const hits = this.getOverlappingSolidTiles(p);
     for (const t of hits) {
       const tx = t.col * ts;
+      const ty = t.row * ts;
+      const feetClip = p.y + p.h - ty;
+
+      // Corner step-up forgiveness: grazing top <= 11px of a ledge corner steps smoothly up onto it
+      if (feetClip > 0 && feetClip <= 11 && p.vy >= -95) {
+        const testRect: Rect = { x: p.x, y: ty - p.h, w: p.w, h: p.h };
+        if (this.getOverlappingSolidTiles(testRect).length === 0) {
+          p.y = ty - p.h;
+          if (p.vy > 0) p.vy = 0;
+          p.grounded = true;
+          continue;
+        }
+      }
+
       if (p.vx > 0) {
         p.x = tx - p.w;
         p.vx = 0;
-        if (!p.grounded && moveDir > 0) p.onWall = 1;
+        if (!p.grounded) touchedWall = 1;
       } else if (p.vx < 0) {
         p.x = tx + ts;
         p.vx = 0;
-        if (!p.grounded && moveDir < 0) p.onWall = -1;
+        if (!p.grounded) touchedWall = -1;
       }
     }
 
@@ -937,11 +1158,39 @@ export class SpiderGameEngine {
       }
     }
 
-    if (!p.grounded && p.onWall === 0 && moveDir !== 0) {
-      const probe: Rect = { x: p.x + moveDir * 2, y: p.y + 8, w: p.w, h: p.h - 16 };
-      if (this.getOverlappingSolidTiles(probe).length > 0) {
+    // Sticky wall-cling state with peel grace & kick suppression
+    p.onWall = 0;
+    if (!p.grounded && p.hurtTimer <= 0 && !p.swingAnchor) {
+      const canStick = (dir: -1 | 1) =>
+        !(p.wallKickIgnoreTimer > 0 && p.wallKickIgnoreDir === dir);
+
+      if (touchedWall !== 0 && canStick(touchedWall) && (moveDir === touchedWall || prevOnWall === touchedWall)) {
+        p.onWall = touchedWall;
+        p.wallStickReleaseTimer = 0;
+      } else if (moveDir !== 0 && canStick(moveDir as -1 | 1) && this.probeWallAdjacent(moveDir as -1 | 1)) {
         p.onWall = moveDir as -1 | 1;
+        p.wallStickReleaseTimer = 0;
+      } else if (prevOnWall !== 0 && canStick(prevOnWall) && this.probeWallAdjacent(prevOnWall)) {
+        if (moveDir === -prevOnWall) {
+          p.wallStickReleaseTimer += dt;
+          if (p.wallStickReleaseTimer < 0.085) {
+            p.onWall = prevOnWall;
+          }
+        } else {
+          p.onWall = prevOnWall;
+          p.wallStickReleaseTimer = 0;
+        }
+      } else {
+        p.wallStickReleaseTimer = 0;
       }
+    } else {
+      p.wallStickReleaseTimer = 0;
+    }
+
+    if (p.onWall !== 0) {
+      p.wallCoyoteTimer = 0.13;
+      p.wallCoyoteDir = p.onWall;
+      if (p.actionTimer <= 0) p.facing = p.onWall;
     }
   }
 
@@ -961,6 +1210,7 @@ export class SpiderGameEngine {
         const t = this.tileGrid.get(`${c},${r}`);
         if (!t || !t.solid) continue;
         const ty = r * ts;
+        const tx = c * ts;
 
         if (t.oneWay) {
           if (p.vy >= 0 && p.dropThroughTimer <= 0 && prevBottom <= ty + 10) {
@@ -974,9 +1224,78 @@ export class SpiderGameEngine {
             p.vy = 0;
             p.grounded = true;
           } else if (p.vy < 0) {
-            p.y = ty + ts;
-            p.vy = 0;
+            // Ceiling corner-slip forgiveness: nudge past <= 9px corner grazing instead of stopping jump
+            const leftOverlap = tx + ts - p.x;
+            const rightOverlap = p.x + p.w - tx;
+            let cornerSlipped = false;
+            if (leftOverlap > 0 && leftOverlap <= 9) {
+              const nudgedX = tx + ts + 0.5;
+              if (this.getOverlappingSolidTiles({ x: nudgedX, y: p.y, w: p.w, h: p.h }).length === 0) {
+                p.x = nudgedX;
+                cornerSlipped = true;
+              }
+            } else if (rightOverlap > 0 && rightOverlap <= 9) {
+              const nudgedX = tx - p.w - 0.5;
+              if (this.getOverlappingSolidTiles({ x: nudgedX, y: p.y, w: p.w, h: p.h }).length === 0) {
+                p.x = nudgedX;
+                cornerSlipped = true;
+              }
+            }
+            if (!cornerSlipped) {
+              p.y = ty + ts;
+              p.vy = 0;
+            }
           }
+        }
+      }
+    }
+  }
+
+  private tryWallCornerMantle(prevOnWall: -1 | 0 | 1, moveDir: number, moveUp: boolean) {
+    const p = this.player;
+    const ts = this.sector.tileSize;
+    const wallDir = p.onWall !== 0 ? p.onWall : prevOnWall;
+    if (p.grounded || p.hurtTimer > 0 || p.swingAnchor || wallDir === 0) return;
+    if (!moveUp && moveDir !== wallDir) return;
+    if (p.vy > 45) return;
+
+    const col =
+      wallDir === 1
+        ? Math.floor((p.x + p.w + 4) / ts)
+        : Math.floor((p.x - 4) / ts);
+    if (col <= 0 || col >= this.sector.cols - 1) return;
+
+    const rStart = Math.max(0, Math.floor((p.y + 4) / ts));
+    const rEnd = Math.min(this.sector.rows - 1, Math.floor((p.y + p.h + 12) / ts));
+
+    for (let r = rStart; r <= rEnd; r++) {
+      const topTile = this.tileGrid.get(`${col},${r}`);
+      if (!topTile || !topTile.solid || topTile.oneWay) continue;
+      const above = this.tileGrid.get(`${col},${r - 1}`);
+      if (above && above.solid) continue;
+
+      const ledgeY = r * ts;
+      const feet = p.y + p.h;
+      if (feet >= ledgeY - 2 && feet <= ledgeY + 24) {
+        const targetX =
+          wallDir === 1
+            ? col * ts + 6
+            : (col + 1) * ts - p.w - 6;
+        const targetY = ledgeY - p.h;
+        const clampedX = Math.max(ts, Math.min((this.sector.cols - 1) * ts - p.w, targetX));
+
+        if (this.getOverlappingSolidTiles({ x: clampedX, y: targetY, w: p.w, h: p.h }).length === 0) {
+          p.x = clampedX;
+          p.y = targetY;
+          p.vy = 0;
+          p.vx = wallDir * 110;
+          p.grounded = true;
+          p.onWall = 0;
+          p.wallCoyoteTimer = 0;
+          p.wallStickReleaseTimer = 0;
+          p.facing = wallDir;
+          this.spawnBurst(p.x + p.w / 2, ledgeY, '#94a3b8', 5);
+          break;
         }
       }
     }
@@ -1014,7 +1333,7 @@ export class SpiderGameEngine {
     // Security Terminals
     for (const term of this.terminals) {
       if (term.activated || p.attackHitIds.has(term.id)) continue;
-      const tBox: Rect = { x: term.x - 16, y: term.y - 38, w: 32, h: 38 };
+      const tBox: Rect = { x: term.x - 28, y: term.y - 46, w: 56, h: 46 };
       if (rectsOverlap(hitBox, tBox)) {
         p.attackHitIds.add(term.id);
         this.activateTerminal(term);
@@ -1094,6 +1413,11 @@ export class SpiderGameEngine {
       }
 
       if (e.hp <= 0) {
+        if (isWebbed || e.webTimer > 0) {
+          this.spawnWebShatter(e.x + e.w / 2, e.y + e.h / 2, 28);
+        }
+        e.webTimer = 0;
+        e.alertState = 'ALERT';
         e.anim = 'DEAD';
         e.animTime = 0;
         e.deadTimer = 2.0;
@@ -1102,6 +1426,39 @@ export class SpiderGameEngine {
       } else if (e.alertState !== 'WEBBED') {
         e.anim = 'HURT';
         e.animTime = 0;
+      }
+      this.emitHud();
+    }
+
+    // Security Drones hovering behind swing nodes
+    for (const d of this.drones) {
+      if (d.destroyed || p.attackHitIds.has(d.id)) continue;
+      if (!rectsOverlap(hitBox, d)) continue;
+      p.attackHitIds.add(d.id);
+
+      const dmg = (p.action === 'ATTACK_3' ? 2 : 1) + coilBonus + (d.webTimer > 0 ? 1 : 0);
+      d.hp -= dmg;
+      d.hitFlashTimer = 0.16;
+      d.telegraphTimer = 0;
+      this.combo += 1;
+      this.comboTimer = 3.0;
+      sound.hitEnemy(d.webTimer > 0);
+      this.triggerShake(3.5, 0.12);
+      this.spawnBurst(d.x + d.w / 2, d.y + d.h / 2, '#fb923c', 12);
+
+      if (d.hp <= 0) {
+        d.destroyed = true;
+        if (d.webTimer > 0) {
+          this.spawnWebShatter(d.x + d.w / 2, d.y + d.h / 2, 22);
+          d.webTimer = 0;
+        }
+        p.webAmmo = Math.min(this.maxWebAmmo, p.webAmmo + 1);
+        this.score += 180;
+        this.spawnBurst(d.x + d.w / 2, d.y + d.h / 2, '#facc15', 18);
+        this.addFloatingText(d.x + d.w / 2, d.y - 12, 'DRONE DESTROYED +180', '#fb923c');
+      } else {
+        this.score += 60;
+        this.addFloatingText(d.x + d.w / 2, d.y - 10, `+60`, '#f8fafc');
       }
       this.emitHud();
     }
@@ -1169,6 +1526,10 @@ export class SpiderGameEngine {
     }
 
     if (b.hp <= 0) {
+      if (b.webTimer > 0) {
+        this.spawnWebShatter(b.x + b.w / 2, b.y + b.h / 2, 34);
+        b.webTimer = 0;
+      }
       b.defeated = true;
       b.anim = 'DEAD';
       b.animTime = 0;
@@ -1268,8 +1629,8 @@ export class SpiderGameEngine {
         for (const term of this.terminals) {
           if (
             !term.activated &&
-            Math.abs(pr.x - term.x) < 18 &&
-            pr.y >= term.y - 40 &&
+            Math.abs(pr.x - term.x) < 28 &&
+            pr.y >= term.y - 47 &&
             pr.y <= term.y
           ) {
             this.activateTerminal(term);
@@ -1307,6 +1668,9 @@ export class SpiderGameEngine {
             if (this.hasArtifact('TITAN_WEAVE')) {
               e.hp -= 1;
               if (e.hp <= 0) {
+                this.spawnWebShatter(e.x + e.w / 2, e.y + e.h / 2, 26);
+                e.webTimer = 0;
+                e.alertState = 'ALERT';
                 e.anim = 'DEAD';
                 e.deadTimer = 2.0;
                 this.score += 120;
@@ -1316,6 +1680,35 @@ export class SpiderGameEngine {
             this.score += 40;
             this.spawnBurst(pr.x, pr.y, '#ffffff', 12);
             this.addFloatingText(e.x + e.w / 2, e.y - 16, 'WEBBED!', '#e2e8f0');
+            hitTarget = true;
+            this.emitHud();
+            break;
+          }
+        }
+      }
+
+      // Web-Bind Security Drones hovering behind swing nodes
+      if (!hitTarget) {
+        for (const d of this.drones) {
+          if (d.destroyed) continue;
+          if (pr.x >= d.x && pr.x <= d.x + d.w && pr.y >= d.y && pr.y <= d.y + d.h) {
+            d.telegraphTimer = 0;
+            d.hitFlashTimer = 0.14;
+            if (d.webTimer > 0 || this.hasArtifact('TITAN_WEAVE')) {
+              d.hp -= 1;
+            }
+            d.webTimer = 3.5 * webBonusTime;
+            sound.webBind();
+            this.spawnBurst(pr.x, pr.y, '#ffffff', 12);
+            if (d.hp <= 0) {
+              d.destroyed = true;
+              this.spawnWebShatter(d.x + d.w / 2, d.y + d.h / 2, 22);
+              this.score += 180;
+              this.addFloatingText(d.x + d.w / 2, d.y - 12, 'DRONE DISABLED +180', '#38bdf8');
+            } else {
+              this.score += 60;
+              this.addFloatingText(d.x + d.w / 2, d.y - 12, 'DRONE WEBBED!', '#e2e8f0');
+            }
             hitTarget = true;
             this.emitHud();
             break;
@@ -1356,12 +1749,32 @@ export class SpiderGameEngine {
     }
   }
 
+  private explodeDroneBomb(ep: EnemyProjectile) {
+    sound.bombExplode();
+    this.triggerShake(4, 0.16);
+    this.spawnBurst(ep.x, ep.y, '#fb923c', 16);
+    this.spawnBurst(ep.x, ep.y, '#ef4444', 10);
+    this.spawnBurst(ep.x, ep.y, '#facc15', 8);
+
+    const p = this.player;
+    if (p.invulnTimer <= 0) {
+      const dist = Math.hypot(p.x + p.w / 2 - ep.x, p.y + p.h / 2 - ep.y);
+      if (dist <= 32) {
+        const knock = p.x + p.w / 2 >= ep.x ? 1 : -1;
+        this.damagePlayer(ep.damage, knock);
+      }
+    }
+  }
+
   private updateEnemyProjectiles(dt: number) {
     const ts = this.sector.tileSize;
     const p = this.player;
 
     for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
       const ep = this.enemyProjectiles[i];
+      if (ep.kind === 'DRONE_BOMB') {
+        ep.vy += 580 * dt;
+      }
       ep.x += ep.vx * dt;
       ep.y += ep.vy * dt;
       ep.life -= dt;
@@ -1370,7 +1783,11 @@ export class SpiderGameEngine {
       const row = Math.floor(ep.y / ts);
       const t = this.tileGrid.get(`${col},${row}`);
       if (t && t.solid && !t.oneWay) {
-        this.spawnBurst(ep.x, ep.y, ep.kind === 'KUNAI' ? '#cbd5e1' : '#4ade80', 8);
+        if (ep.kind === 'DRONE_BOMB') {
+          this.explodeDroneBomb(ep);
+        } else {
+          this.spawnBurst(ep.x, ep.y, ep.kind === 'KUNAI' ? '#cbd5e1' : '#4ade80', 8);
+        }
         this.enemyProjectiles.splice(i, 1);
         continue;
       }
@@ -1382,22 +1799,93 @@ export class SpiderGameEngine {
         h: ep.radius * 2,
       };
       if (rectsOverlap(hitBox, p) && p.invulnTimer <= 0) {
-        this.damagePlayer(ep.damage, Math.sign(ep.vx) || -p.facing);
-        if (ep.kind === 'VENOM_ORB' || ep.kind === 'EMERALD_ORB' || ep.kind === 'SYMBIOTE_GLOB') {
-          p.slowTimer = 1.4;
-          this.addFloatingText(
-            p.x + 14,
-            p.y - 30,
-            ep.kind === 'SYMBIOTE_GLOB' ? 'SYMBIOTE SNARED!' : 'VENOM SLOWED!',
-            ep.kind === 'SYMBIOTE_GLOB' ? '#c084fc' : '#4ade80'
-          );
+        if (ep.kind === 'DRONE_BOMB') {
+          this.explodeDroneBomb(ep);
+        } else {
+          this.damagePlayer(ep.damage, Math.sign(ep.vx) || -p.facing);
+          if (ep.kind === 'VENOM_ORB' || ep.kind === 'EMERALD_ORB' || ep.kind === 'SYMBIOTE_GLOB') {
+            p.slowTimer = 1.4;
+            this.addFloatingText(
+              p.x + 14,
+              p.y - 30,
+              ep.kind === 'SYMBIOTE_GLOB' ? 'SYMBIOTE SNARED!' : 'VENOM SLOWED!',
+              ep.kind === 'SYMBIOTE_GLOB' ? '#c084fc' : '#4ade80'
+            );
+          }
         }
         this.enemyProjectiles.splice(i, 1);
         continue;
       }
 
       if (ep.life <= 0) {
+        if (ep.kind === 'DRONE_BOMB') {
+          this.explodeDroneBomb(ep);
+        }
         this.enemyProjectiles.splice(i, 1);
+      }
+    }
+  }
+
+  private updateDrones(dt: number) {
+    const p = this.player;
+    const px = p.x + p.w / 2;
+    const py = p.y + p.h / 2;
+
+    for (const d of this.drones) {
+      if (d.destroyed) continue;
+      d.animTime += dt;
+      if (d.hitFlashTimer > 0) d.hitFlashTimer = Math.max(0, d.hitFlashTimer - dt);
+      if (d.bombCooldown > 0) d.bombCooldown = Math.max(0, d.bombCooldown - dt);
+
+      if (d.webTimer > 0) {
+        d.webTimer -= dt;
+        d.telegraphTimer = 0;
+        if (d.webTimer <= 0) {
+          d.webTimer = 0;
+          this.spawnWebShatter(d.x + d.w / 2, d.y + d.h / 2, 12);
+        }
+        continue;
+      }
+
+      // Hover patrol around the swing anchor node
+      let cx = d.x + d.w / 2 + d.vx * dt;
+      if (cx > d.homeX + 38) {
+        cx = d.homeX + 38;
+        d.vx = -Math.abs(d.vx);
+      } else if (cx < d.homeX - 38) {
+        cx = d.homeX - 38;
+        d.vx = Math.abs(d.vx);
+      }
+      d.facing = d.vx >= 0 ? 1 : -1;
+      d.x = cx - d.w / 2;
+      d.y = d.homeY - d.h / 2 + Math.sin(d.animTime * 3.2) * 4;
+
+      const dcx = d.x + d.w / 2;
+      const dcy = d.y + d.h / 2;
+      const inLaneBelow = Math.abs(px - dcx) < 76 && py > dcy + 16 && py < dcy + 440;
+
+      if (d.telegraphTimer > 0) {
+        d.telegraphTimer -= dt;
+        if (d.telegraphTimer <= 0) {
+          d.telegraphTimer = 0;
+          d.bombCooldown = this.sector.id >= 4 ? 2.1 : 2.6;
+          const leadVx = Math.max(-45, Math.min(45, (px - dcx) * 0.35));
+          this.enemyProjectiles.push({
+            id: `dbomb-${this.worldTime}-${Math.random()}`,
+            x: dcx,
+            y: d.y + d.h + 2,
+            vx: leadVx,
+            vy: 35,
+            life: 2.8,
+            kind: 'DRONE_BOMB',
+            damage: 1,
+            radius: 8,
+          });
+          sound.bombDrop();
+          this.spawnBurst(dcx, d.y + d.h + 2, '#fb923c', 6);
+        }
+      } else if (inLaneBelow && d.bombCooldown <= 0) {
+        d.telegraphTimer = 0.42;
       }
     }
   }
@@ -1423,9 +1911,11 @@ export class SpiderGameEngine {
         e.vx *= Math.pow(0.05, dt);
         e.x += e.vx * dt;
         if (e.webTimer <= 0) {
+          e.webTimer = 0;
           e.alertState = 'ALERT';
           e.alertTimer = 4.0;
           e.anim = 'IDLE';
+          this.spawnWebShatter(e.x + e.w / 2, e.y + e.h / 2, 12);
         }
         continue;
       }
@@ -1657,7 +2147,9 @@ export class SpiderGameEngine {
       b.vx = 0;
       b.anim = 'HURT';
       if (b.webTimer <= 0) {
+        b.webTimer = 0;
         b.anim = 'IDLE';
+        this.spawnWebShatter(bx, by, 14);
       }
       return;
     }
@@ -1959,11 +2451,23 @@ export class SpiderGameEngine {
 
   private damagePlayer(amount: number, knockDir: number) {
     const p = this.player;
+    const awayDir = (knockDir <= 0 ? 1 : -1) as -1 | 1;
+
     if (this.aegisShield) {
       this.aegisShield = false;
       p.invulnTimer = 1.0;
+      p.actionTimer = 0;
+      p.restTimer = 0;
+      p.swingAnchor = null;
+      p.onWall = 0;
+      p.wallStickReleaseTimer = 0;
+      p.wallCoyoteTimer = 0;
+      p.wallKickIgnoreTimer = 0.22;
+      p.wallKickIgnoreDir = awayDir;
+      p.attackHitIds.clear();
       p.vx = knockDir * 160;
       p.vy = -180;
+      p.action = p.grounded ? 'IDLE' : 'FALL';
       sound.shieldClang();
       this.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#38bdf8', 18);
       this.addFloatingText(p.x + 14, p.y - 18, 'AEGIS WARD BLOCKED HIT!', '#38bdf8');
@@ -1974,9 +2478,21 @@ export class SpiderGameEngine {
     p.hp = Math.max(0, p.hp - amount);
     p.invulnTimer = 1.15;
     p.hurtTimer = 0.28;
+    p.actionTimer = 0;
+    p.restTimer = 0;
+    p.swingAnchor = null;
+    p.onWall = 0;
+    p.wallStickReleaseTimer = 0;
+    p.wallCoyoteTimer = 0;
+    p.wallKickIgnoreTimer = 0.22;
+    p.wallKickIgnoreDir = awayDir;
+    p.attackHitIds.clear();
+    p.stuckStateTimer = 0;
     p.vx = knockDir * 220;
     p.vy = -240;
-    p.swingAnchor = null;
+    if (p.hp > 0) {
+      p.action = 'HURT';
+    }
     this.combo = 0;
 
     sound.hurt();
@@ -2144,8 +2660,14 @@ export class SpiderGameEngine {
     term.activated = true;
     sound.terminalHack();
     this.score += 150;
-    this.spawnBurst(term.x, term.y - 20, '#22d3ee', 18);
-    this.addFloatingText(term.x, term.y - 42, 'LASER GRID OFFLINE! +150', '#22d3ee');
+    this.crtOverlay = {
+      label: term.label,
+      elapsed: 0,
+      duration: 2.35,
+      granted: false,
+    };
+    this.spawnBurst(term.x, term.y - 22, '#22d3ee', 18);
+    this.addFloatingText(term.x, term.y - 52, 'LASER GRID OVERRIDE +150', '#22d3ee');
     for (const lg of this.laserGates) {
       if (lg.id === term.gateId) {
         lg.active = false;
@@ -2173,6 +2695,9 @@ export class SpiderGameEngine {
         e.hp -= 1;
         e.hitFlashTimer = 0.2;
         if (e.hp <= 0) {
+          this.spawnWebShatter(e.x + e.w / 2, e.y + e.h / 2, 24);
+          e.webTimer = 0;
+          e.alertState = 'ALERT';
           e.anim = 'DEAD';
           e.deadTimer = 2.0;
           this.score += 120;
@@ -2415,6 +2940,25 @@ export class SpiderGameEngine {
     }
   }
 
+  private spawnWebShatter(cx: number, cy: number, count = 26) {
+    const palette = ['#ffffff', '#f8fafc', '#e2e8f0', '#cbd5e1'];
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const spd = 85 + Math.random() * 185;
+      const life = 0.34 + Math.random() * 0.28;
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 20,
+        y: cy + (Math.random() - 0.5) * 24,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        life,
+        maxLife: life,
+        color: palette[i % palette.length],
+        size: 2.5 + Math.random() * 3.5,
+      });
+    }
+  }
+
   private addFloatingText(x: number, y: number, text: string, color: string) {
     this.floatingTexts.push({
       x,
@@ -2565,6 +3109,7 @@ export class SpiderGameEngine {
     this.renderBenches(ctx);
     this.renderChests(ctx);
     this.renderExitBeacon(ctx);
+    this.renderDrones(ctx);
     this.renderWebAnchors(ctx);
     this.renderCollectibles(ctx);
     this.renderEnemies(ctx);
@@ -2577,6 +3122,10 @@ export class SpiderGameEngine {
     ctx.restore();
 
     this.renderWeather(ctx);
+
+    if (this.gameState === 'PLAYING') {
+      this.renderCrtOverlay(ctx);
+    }
 
     if (this.spiderSenseTimer > 0) {
       const pulse = 0.08 + 0.06 * Math.sin(this.worldTime * 10);
@@ -2805,26 +3354,212 @@ export class SpiderGameEngine {
   }
 
   private renderTerminals(ctx: CanvasRenderingContext2D) {
+    const comp = this.assets?.computer;
     for (const term of this.terminals) {
-      const tx = Math.round(term.x - 12);
-      const ty = Math.round(term.y - 34);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(tx, ty, 24, 34);
-      ctx.strokeStyle = term.activated ? '#34d399' : '#22d3ee';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(tx, ty, 24, 34);
+      if (comp?.deskPc) {
+        // Desk PC sprite (720x524, cropped bounds x=26,y=7,w=672,h=512 -> feet flush on term.y)
+        const dw = 62;
+        const dh = 47;
+        const dx = Math.round(term.x - dw / 2);
+        const dy = Math.round(term.y - dh);
+        ctx.drawImage(comp.deskPc, 26, 7, 672, 512, dx, dy, dw, dh);
 
-      ctx.fillStyle = term.activated ? '#10b981' : '#06b6d4';
-      ctx.fillRect(tx + 4, ty + 5, 16, 12);
+        // Animated mini CRT screen inside the desk monitor bezel
+        const sx = dx + 23;
+        const sy = dy + 3;
+        const sw = 15;
+        const sh = 11;
+        ctx.fillStyle = term.activated ? '#052e16' : '#2a0910';
+        ctx.fillRect(sx, sy, sw, sh);
 
-      if (!term.activated) {
-        const blink = 0.65 + 0.35 * Math.sin(this.worldTime * 6);
-        ctx.fillStyle = `rgba(34, 211, 238, ${blink})`;
-        ctx.font = 'bold 10px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('HACK (S)', term.x, ty - 6);
+        // Mini oscilloscope pulse line
+        ctx.fillStyle = term.activated ? '#4ade80' : '#ef4444';
+        const phase = Math.floor(this.worldTime * 12) % 4;
+        ctx.fillRect(sx + 2, sy + 5, sw - 4, 1);
+        ctx.fillRect(sx + 3 + phase * 2, sy + (term.activated ? 4 : 2), 3, term.activated ? 3 : 6);
+
+        // Tiny directional prompt arrow or online indicator above computer
+        if (!term.activated) {
+          const blink = 0.65 + 0.35 * Math.sin(this.worldTime * 6);
+          const bob = Math.sin(this.worldTime * 5) * 2;
+          if (comp.arrows) {
+            const col = 2; // Down arrow in 4x3 grid (32x32 cells)
+            const row = Math.floor(this.worldTime * 4) % 2; // Slate/Green pulse
+            ctx.drawImage(
+              comp.arrows,
+              col * 32,
+              row * 32,
+              32,
+              32,
+              Math.round(term.x - 8),
+              Math.round(dy - 26 + bob),
+              16,
+              16
+            );
+          }
+          ctx.fillStyle = `rgba(34, 211, 238, ${blink})`;
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('HACK (S)', term.x, dy - 28 + bob);
+        } else {
+          ctx.fillStyle = '#4ade80';
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('ONLINE', term.x, dy - 6);
+        }
+      } else {
+        const tx = Math.round(term.x - 12);
+        const ty = Math.round(term.y - 34);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(tx, ty, 24, 34);
+        ctx.strokeStyle = term.activated ? '#34d399' : '#22d3ee';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tx, ty, 24, 34);
       }
     }
+  }
+
+  private renderCrtOverlay(ctx: CanvasRenderingContext2D) {
+    const comp = this.assets?.computer;
+    if (!comp) return;
+
+    const nearTerm = !this.crtOverlay ? this.findNearbyTerminal() : null;
+    if (!this.crtOverlay && !nearTerm) return;
+
+    const isProcessing = this.crtOverlay !== null;
+    const crtImg = isProcessing ? comp.crt5 : comp.crt3;
+    const scale = isProcessing ? 0.54 : 0.48;
+    const frameW = Math.round(crtImg.width * scale);
+    const frameH = Math.round(crtImg.height * scale);
+    const ox = VIEW_W - frameW - 14;
+    const oy = VIEW_H - frameH - 12;
+
+    // Exact CRT glass viewport coordinates inside crt5 (42,68) & crt3 (40,21)
+    const rawScrX = isProcessing ? 42 : 40;
+    const rawScrY = isProcessing ? 68 : 21;
+    const scrX = Math.round(ox + rawScrX * scale);
+    const scrY = Math.round(oy + rawScrY * scale);
+    const scrW = Math.round(240 * scale);
+    const scrH = Math.round(145 * scale);
+
+    ctx.save();
+    // Draw Display screen backing & oscilloscope internals clipped to CRT viewport
+    ctx.drawImage(crtImg, ox, oy, frameW, frameH);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(scrX, scrY, scrW, scrH);
+    ctx.clip();
+
+    if (comp.display) {
+      ctx.drawImage(comp.display, scrX, scrY, scrW, scrH);
+    } else {
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(scrX, scrY, scrW, scrH);
+    }
+
+    const granted = this.crtOverlay?.granted ?? false;
+    // Oscilloscope tiled grid reticle (Red 0..19 while locked/breaching, Blue 22..41 when granted)
+    if (comp.oscTiles) {
+      const tileSrcX = granted ? 22 : 0;
+      ctx.globalAlpha = 0.28;
+      const cell = 14;
+      for (let gx = scrX + 4; gx < scrX + scrW - 4; gx += cell) {
+        for (let gy = scrY + 4; gy < scrY + scrH - 4; gy += cell) {
+          ctx.drawImage(comp.oscTiles, tileSrcX, 0, 19, 19, gx, gy, cell, cell);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Scrolling Oscilloscope waveforms
+    const waveSpeed = granted ? 85 : 155;
+    const waveScroll = Math.round(this.worldTime * waveSpeed) % scrW;
+    if (comp.oscSine2) {
+      const by = scrY + Math.round(scrH * 0.56);
+      ctx.globalAlpha = granted ? 0.95 : 0.45;
+      ctx.drawImage(comp.oscSine2, scrX - waveScroll, by, scrW, 2);
+      ctx.drawImage(comp.oscSine2, scrX + scrW - waveScroll, by, scrW, 2);
+    }
+    if (comp.oscSine && !granted) {
+      const wy = scrY + Math.round(scrH * 0.24);
+      const wh = Math.round(scrH * 0.46);
+      ctx.globalAlpha = 0.78;
+      ctx.drawImage(comp.oscSine, scrX - waveScroll, wy, scrW, wh);
+      ctx.drawImage(comp.oscSine, scrX + scrW - waveScroll, wy, scrW, wh);
+    }
+    ctx.globalAlpha = 1;
+
+    if (isProcessing && this.crtOverlay) {
+      const progress = Math.min(1, this.crtOverlay.elapsed / 1.25);
+
+      // Animated Folder swap + Directional bypass arrows
+      const folderImg = Math.floor(this.worldTime * 6) % 2 === 0 ? comp.folder : comp.folder2;
+      if (folderImg) {
+        ctx.drawImage(folderImg, scrX + 8, scrY + 8, 22, 18);
+      }
+      if (comp.arrows) {
+        const col = Math.floor(this.worldTime * 8) % 4;
+        const row = granted ? 1 : Math.floor(this.worldTime * 3) % 3;
+        ctx.drawImage(comp.arrows, col * 32, row * 32, 32, 32, scrX + scrW - 28, scrY + 7, 18, 18);
+      }
+
+      // Access Denied -> Access Granted banner
+      const statusImg = granted ? comp.accessGranted : comp.accessDenied;
+      if (statusImg) {
+        const blinkOk = granted || Math.floor(this.worldTime * 10) % 2 === 0;
+        if (blinkOk) {
+          const bw = granted ? 96 : 86;
+          const bh = 29;
+          ctx.drawImage(
+            statusImg,
+            Math.round(scrX + (scrW - bw) / 2),
+            Math.round(scrY + scrH * 0.34),
+            bw,
+            bh
+          );
+        }
+      }
+
+      // Loading bar segments built from Loading_part.png
+      if (comp.loadingPart) {
+        const totalBlocks = 14;
+        const filled = granted ? totalBlocks : Math.max(1, Math.floor(progress * totalBlocks));
+        const startX = scrX + 12;
+        const barY = scrY + scrH - 15;
+        for (let i = 0; i < filled; i++) {
+          ctx.drawImage(comp.loadingPart, startX + i * 7.5, barY, 6, 9);
+        }
+      }
+    } else if (nearTerm) {
+      // Proximity lock screen preview
+      if (comp.folder) {
+        ctx.drawImage(comp.folder, scrX + 7, scrY + 7, 18, 15);
+      }
+      if (comp.accessDenied) {
+        const bw = 78;
+        const bh = 27;
+        ctx.drawImage(
+          comp.accessDenied,
+          Math.round(scrX + (scrW - bw) / 2),
+          Math.round(scrY + scrH * 0.36),
+          bw,
+          bh
+        );
+      }
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 8px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('PRESS S / ATTACK TO HACK', scrX + scrW / 2, scrY + scrH - 7);
+    }
+
+    // Subtle CRT scanline sheen
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    for (let y = scrY; y < scrY + scrH; y += 3) {
+      ctx.fillRect(scrX, y, scrW, 1);
+    }
+    ctx.restore();
+    ctx.restore();
   }
 
   private renderSonicSpeakers(ctx: CanvasRenderingContext2D) {
@@ -3023,6 +3758,110 @@ export class SpiderGameEngine {
       : `${coresCollected}/${coresTotal} CORES`;
     ctx.fillText(label, ex.x + ex.w / 2, ex.y - 8);
     ctx.restore();
+  }
+
+  private renderDrones(ctx: CanvasRenderingContext2D) {
+    const strip = this.assets?.drone.WALK_SCAN;
+
+    for (const d of this.drones) {
+      if (d.destroyed) continue;
+      const cx = Math.round(d.x + d.w / 2);
+      const cy = Math.round(d.y + d.h / 2);
+      const isTelegraph = d.telegraphTimer > 0;
+
+      // Subtle downward security scanner cone in lane
+      if (d.webTimer <= 0) {
+        ctx.save();
+        const beamH = isTelegraph ? 260 : 120;
+        const grad = ctx.createLinearGradient(cx, d.y + d.h, cx, d.y + d.h + beamH);
+        grad.addColorStop(
+          0,
+          isTelegraph ? 'rgba(239, 68, 68, 0.34)' : 'rgba(56, 189, 248, 0.14)'
+        );
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, d.y + d.h - 2);
+        ctx.lineTo(cx + 8, d.y + d.h - 2);
+        ctx.lineTo(cx + (isTelegraph ? 52 : 34), d.y + d.h + beamH);
+        ctx.lineTo(cx - (isTelegraph ? 52 : 34), d.y + d.h + beamH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (strip?.img) {
+        const fw = strip.img.width / strip.frames;
+        const fh = strip.img.height;
+        const frameIdx = Math.floor(d.animTime * 11) % strip.frames;
+        const dw = 46;
+        const dh = 46;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (d.facing === -1) ctx.scale(-1, 1);
+        if (d.hitFlashTimer > 0) {
+          ctx.filter = 'brightness(2.2)';
+        } else if (isTelegraph) {
+          ctx.filter = 'drop-shadow(0 0 6px rgba(239,68,68,0.85))';
+        }
+        ctx.drawImage(
+          strip.img,
+          frameIdx * fw,
+          0,
+          fw,
+          fh,
+          Math.round(-dw / 2),
+          Math.round(-dh / 2),
+          dw,
+          dh
+        );
+        ctx.restore();
+      } else {
+        // Crisp pixel-art drone fallback when optional strip image is unavailable
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (d.facing === -1) ctx.scale(-1, 1);
+        const hullColor = d.hitFlashTimer > 0 ? '#ffffff' : '#ea580c';
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-16, -6, 32, 13);
+        ctx.fillStyle = hullColor;
+        ctx.fillRect(-19, -4, 38, 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-8, -11, 16, 6);
+        ctx.fillStyle = isTelegraph || Math.floor(this.worldTime * 8) % 2 === 0 ? '#ef4444' : '#f87171';
+        ctx.fillRect(-2, -15, 4, 4);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-6, 7, 12, 6);
+        ctx.fillStyle = isTelegraph ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(-3, 9, 6, 3);
+        ctx.restore();
+      }
+
+      if (d.webTimer > 0) {
+        const webImg = this.assets?.webOverlay;
+        if (webImg) {
+          ctx.save();
+          ctx.globalAlpha = 0.92;
+          ctx.drawImage(webImg, cx - 16, cy - 14, 32, 28);
+          ctx.restore();
+        }
+      }
+
+      if (d.hp < d.maxHp) {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.fillRect(cx - 14, d.y - 8, 28, 4);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(cx - 13, d.y - 7, Math.round((d.hp / d.maxHp) * 26), 2);
+      }
+
+      if (isTelegraph) {
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('! BOMB !', cx, d.y - 11);
+      }
+    }
   }
 
   private renderWebAnchors(ctx: CanvasRenderingContext2D) {
@@ -3250,14 +4089,17 @@ export class SpiderGameEngine {
         ctx.fillRect(e.x, e.y, e.w, e.h);
       }
 
-      if (e.alertState === 'WEBBED') {
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.9)';
-        ctx.lineWidth = 2;
-        for (let wy = e.y + 12; wy < e.y + e.h - 6; wy += 9) {
-          ctx.beginPath();
-          ctx.moveTo(e.x - 2, wy);
-          ctx.lineTo(e.x + e.w + 2, wy + 4);
-          ctx.stroke();
+      if (e.alertState === 'WEBBED' && e.anim !== 'DEAD') {
+        const webImg = this.assets?.webOverlay;
+        const webW = Math.round(e.w * 0.9);
+        const webH = Math.round(e.w * 0.74);
+        if (webImg) {
+          ctx.save();
+          ctx.globalAlpha = 0.94;
+          ctx.translate(Math.round(cx), Math.round(e.y + e.h * 0.58));
+          ctx.rotate(Math.sin(this.worldTime * 4 + e.x) * 0.04);
+          ctx.drawImage(webImg, -webW / 2, -webH / 2, webW, webH);
+          ctx.restore();
         }
       }
 
@@ -3450,15 +4292,18 @@ export class SpiderGameEngine {
       ctx.stroke();
     }
 
-    // Webbed cocoon overlay on Boss
-    if (b.webTimer > 0) {
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.92)';
-      ctx.lineWidth = 2.5;
-      for (let wy = b.y + 14; wy < b.y + b.h - 8; wy += 11) {
-        ctx.beginPath();
-        ctx.moveTo(b.x - 4, wy);
-        ctx.lineTo(b.x + b.w + 4, wy + 5);
-        ctx.stroke();
+    // Webbed waist snare overlay on Boss
+    if (b.webTimer > 0 && !b.defeated) {
+      const webImg = this.assets?.webOverlay;
+      const webW = Math.round(b.w * 0.88);
+      const webH = Math.round(b.w * 0.72);
+      if (webImg) {
+        ctx.save();
+        ctx.globalAlpha = 0.94;
+        ctx.translate(Math.round(cx), Math.round(b.y + b.h * 0.56));
+        ctx.rotate(Math.sin(this.worldTime * 3.5) * 0.04);
+        ctx.drawImage(webImg, -webW / 2, -webH / 2, webW, webH);
+        ctx.restore();
       }
     }
 
@@ -3522,8 +4367,13 @@ export class SpiderGameEngine {
 
     if (this.assets?.spidermanSheet) {
       ctx.save();
-      ctx.translate(Math.round(cx), Math.round(footY));
+      const wallVisualShift =
+        p.onWall !== 0 && !p.grounded ? p.onWall * 3 : 0;
+      ctx.translate(Math.round(cx + wallVisualShift), Math.round(footY));
       if (p.facing === -1) ctx.scale(-1, 1);
+      // SPIDERMAN_FRAMES.wallClimb column is drawn facing LEFT in the source sheet,
+      // opposite to wallCling (and all other sprites) which face RIGHT.
+      if (p.action === 'WALL_CLIMB') ctx.scale(-1, 1);
 
       if (p.action === 'SWING') {
         ctx.rotate(-p.swingAngle * 0.35 * p.facing);
@@ -3652,6 +4502,42 @@ export class SpiderGameEngine {
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
+      } else if (ep.kind === 'DRONE_BOMB') {
+        const bombStrip = this.assets?.drone.BOMB;
+        if (bombStrip?.img) {
+          const fw = bombStrip.img.width / bombStrip.frames;
+          const fh = bombStrip.img.height;
+          // Bomb strip frames 0..5 rotate smoothly from horizontal to nose-down vertical as it drops
+          const norm = Math.max(0, Math.min(1, (ep.vy - 30) / 420));
+          const frameIdx = Math.min(bombStrip.frames - 1, Math.floor(norm * bombStrip.frames));
+          ctx.drawImage(
+            bombStrip.img,
+            frameIdx * fw,
+            0,
+            fw,
+            fh,
+            Math.round(ep.x - 14),
+            Math.round(ep.y - 14),
+            28,
+            28
+          );
+        } else {
+          ctx.save();
+          ctx.translate(Math.round(ep.x), Math.round(ep.y));
+          ctx.rotate(Math.atan2(ep.vy, ep.vx));
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 9, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(6, 0, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
       } else {
         const vfx = this.assets?.energyVfxFrames;
         if (vfx && vfx.length > 0) {

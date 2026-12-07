@@ -24,13 +24,3 @@ canvas.pixel-canvas {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
-
-@keyframes splash-progress {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(200%);
-  }
-}

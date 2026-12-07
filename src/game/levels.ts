@@ -130,7 +130,7 @@ class MapBuilder {
 }
 
 function buildSector1(): SectorConfig {
-  const cols = 86;
+  const cols = 100;
   const rows = 22;
   const b = new MapBuilder(cols, rows);
 
@@ -139,32 +139,33 @@ function buildSector1(): SectorConfig {
 
   // Starting Park Terrace
   b.addGrassBlock(1, 16, 17, 21);
-  // Secret upper spire ledge on far left (wall-climb reward!)
   b.addPlatform(2, 6, 7, 'grass', true);
-  // Stepping brick tower near start
   b.addBrickBlock(11, 13, 12, 16);
-  // High aqueduct bridge (High stealth route)
   b.addPlatform(15, 29, 9, 'brick', true);
 
   // Mid courtyard (Low route)
   b.addGrassBlock(18, 34, 18, 21);
   b.addBrickBlock(23, 27, 14, 17);
 
-  // Wide Street Canyon Gap (cols 35..43)
+  // Street Canyon Gap (cols 35..43)
   b.addPlatform(36, 41, 19, 'brick', true);
   b.addPlatform(37, 40, 12, 'grass', true);
 
-  // Expanded Neon Gang Rooftop District (cols 44..60)
+  // Neon Gang Rooftop District (cols 44..60)
   b.addGrassBlock(44, 60, 17, 21);
   b.addPlatform(46, 56, 10, 'brick', true);
   b.addBrickBlock(57, 60, 13, 16);
 
-  // East Viaduct & Kurogane Boss Arena (cols 61..84)
-  b.addGrassBlock(61, 84, 17, 21);
-  b.addBrickBlock(62, 64, 10, 16); // Arena west watchtower
-  b.addPlatform(67, 75, 10, 'brick', true); // Arena overhead rafters
-  b.addGrassBlock(79, 84, 14, 16); // Extraction terrace
-  b.addWallPillar(85, 2, 21);
+  // Expanded Overpass Promenade (cols 62..74)
+  b.addGrassBlock(62, 74, 17, 21);
+  b.addPlatform(64, 71, 10, 'brick', true);
+
+  // East Viaduct & Kurogane Boss Arena (cols 76..98)
+  b.addGrassBlock(76, 98, 17, 21);
+  b.addBrickBlock(77, 79, 10, 16); // Arena west watchtower
+  b.addPlatform(82, 90, 10, 'brick', true); // Arena overhead rafters
+  b.addGrassBlock(93, 98, 14, 16); // Extraction terrace
+  b.addWallPillar(99, 2, 21);
 
   const anchors: WebAnchor[] = [
     { id: 's1-a1', x: 14 * TS, y: 5.5 * TS, label: 'Streetlight Crane' },
@@ -172,13 +173,15 @@ function buildSector1(): SectorConfig {
     { id: 's1-a3', x: 35 * TS, y: 6.5 * TS, label: 'Overpass Gantry' },
     { id: 's1-a4', x: 42 * TS, y: 6.5 * TS, label: 'East Signpost' },
     { id: 's1-a5', x: 52 * TS, y: 5 * TS, label: 'Billboard Truss' },
-    { id: 's1-a6', x: 71 * TS, y: 4.5 * TS, label: 'Arena Overhead Beam' },
+    { id: 's1-a6', x: 67.5 * TS, y: 5 * TS, label: 'Promenade Truss' },
+    { id: 's1-a7', x: 86 * TS, y: 4.5 * TS, label: 'Arena Overhead Beam' },
   ];
 
+  // Every bench verified cleanly grounded on solid ground with no wall overlap
   const benches: BenchSpot[] = [
     { id: 's1-b1', x: 5.5 * TS, y: 17 * TS, variant: 'park', used: false },
-    { id: 's1-b2', x: 46.5 * TS, y: 17 * TS, variant: 'low', used: false },
-    { id: 's1-b3', x: 60.5 * TS, y: 17 * TS, variant: 'park', used: false },
+    { id: 's1-b2', x: 47 * TS, y: 17 * TS, variant: 'low', used: false },
+    { id: 's1-b3', x: 65.5 * TS, y: 17 * TS, variant: 'park', used: false },
   ];
 
   const fountains: FountainSpot[] = [
@@ -207,7 +210,7 @@ function buildSector1(): SectorConfig {
     },
     {
       id: 's1-ch3',
-      x: 63 * TS,
+      x: 78 * TS,
       y: 10 * TS,
       state: 'CLOSED',
       animTime: 0,
@@ -219,18 +222,18 @@ function buildSector1(): SectorConfig {
     // 3 Required Data Cores
     { id: 's1-c1', x: 25 * TS, y: 12.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 0 },
     { id: 's1-c2', x: 51 * TS, y: 8.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 1.5 },
-    { id: 's1-c3', x: 71 * TS, y: 8.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 3.1 },
+    { id: 's1-c3', x: 86 * TS, y: 8.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 3.1 },
     // Secret Emblems & Crystal
     { id: 's1-e1', x: 12 * TS, y: 10.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 0.7, secret: true },
     { id: 's1-e2', x: 38.5 * TS, y: 10.8 * TS, kind: 'EMERALD_CRYSTAL', collected: false, bobOffset: 2.2, secret: true },
-    { id: 's1-e3', x: 58.5 * TS, y: 11.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 4.0, secret: true },
+    { id: 's1-e3', x: 67.5 * TS, y: 8.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 4.0, secret: true },
     // Money
     { id: 's1-mn1', x: 19 * TS, y: 7.8 * TS, kind: 'MONEY', collected: false, bobOffset: 0.4 },
     { id: 's1-mn2', x: 22.5 * TS, y: 7.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.1 },
-    { id: 's1-mn3', x: 54 * TS, y: 15.8 * TS, kind: 'MONEY', collected: false, bobOffset: 2.3 },
+    { id: 's1-mn3', x: 69 * TS, y: 15.8 * TS, kind: 'MONEY', collected: false, bobOffset: 2.3 },
     // Tactical Pickups
     { id: 's1-w1', x: 27 * TS, y: 7.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 0.5 },
-    { id: 's1-w2', x: 60 * TS, y: 15.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 1.9 },
+    { id: 's1-w2', x: 73 * TS, y: 15.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 1.9 },
   ];
 
   const enemies: SectorConfig['enemies'] = [
@@ -288,7 +291,7 @@ function buildSector1(): SectorConfig {
       facing: -1,
       hp: 4,
       maxHp: 4,
-      patrolMinX: 48 * TS,
+      patrolMinX: 49 * TS,
       patrolMaxX: 56 * TS,
       sightRange: 245,
       archetype: 'SENTRY',
@@ -309,6 +312,21 @@ function buildSector1(): SectorConfig {
       archetype: 'SENTRY',
       faction: 'PUNK',
     },
+    {
+      id: 's1-g6',
+      x: 70 * TS,
+      y: 17 * TS - 60,
+      w: 34,
+      h: 60,
+      facing: -1,
+      hp: 4,
+      maxHp: 4,
+      patrolMinX: 67.5 * TS,
+      patrolMaxX: 73.5 * TS,
+      sightRange: 245,
+      archetype: 'GUARD',
+      faction: 'SAMURAI',
+    },
   ];
 
   const boss: SectorConfig['boss'] = {
@@ -316,26 +334,28 @@ function buildSector1(): SectorConfig {
     name: 'KUROGANE',
     title: 'Chain-Shinobi Vanguard',
     kind: 'SHINOBI_BOSS',
-    x: 73 * TS,
+    x: 88 * TS,
     y: 17 * TS - 76,
     w: 44,
     h: 76,
-    arenaMinX: 65 * TS,
-    arenaMaxX: 78.5 * TS,
-    triggerX: 64.5 * TS,
-    hp: 16,
+    arenaMinX: 80 * TS,
+    arenaMaxX: 92.5 * TS,
+    triggerX: 79.5 * TS,
+    hp: 32,
     rewardArtifact: 'KINETIC_COIL',
   };
 
   const vents: LaunchVent[] = [
     { id: 's1-v1', x: 14.5 * TS, y: 17 * TS, w: 32, powerY: -690, cooldown: 0 },
     { id: 's1-v2', x: 44.5 * TS, y: 17 * TS, w: 32, powerY: -660, cooldown: 0 },
+    { id: 's1-v3', x: 72 * TS, y: 17 * TS, w: 32, powerY: -690, cooldown: 0 },
   ];
 
   const crates: BreakableCrate[] = [
     { id: 's1-cr1', x: 9 * TS, y: 17 * TS - 26, w: 26, h: 26, broken: false, reward: 'MONEY' },
     { id: 's1-cr2', x: 24 * TS, y: 14 * TS - 26, w: 26, h: 26, broken: false, reward: 'WEB_CANISTER' },
-    { id: 's1-cr3', x: 58 * TS, y: 13 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
+    { id: 's1-cr3', x: 58.5 * TS, y: 13 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
+    { id: 's1-cr4', x: 68.5 * TS, y: 10 * TS - 26, w: 26, h: 26, broken: false, reward: 'MONEY' },
   ];
 
   return {
@@ -346,7 +366,7 @@ function buildSector1(): SectorConfig {
     rows,
     tileSize: TS,
     spawn: { x: 3 * TS, y: 15 * TS },
-    exit: { x: 81.2 * TS, y: 14 * TS - 68, w: 46, h: 68 },
+    exit: { x: 95.2 * TS, y: 14 * TS - 68, w: 46, h: 68 },
     skyTop: '#071024',
     skyBottom: '#162747',
     accentColor: '#38bdf8',
@@ -365,13 +385,13 @@ function buildSector1(): SectorConfig {
       { x: 14.5 * TS, y: 16 * TS, text: 'Step on Steam Vents to launch up to high rooftops!' },
       { x: 30.5 * TS, y: 15.5 * TS, text: 'Press S near Fountain to restore full Web Fluid & +1 HP' },
       { x: 35 * TS, y: 14.2 * TS, text: 'Hold E / Shift near Overhead Anchors to Web-Swing!' },
-      { x: 63.5 * TS, y: 14.5 * TS, text: 'BOSS AHEAD: Use Web-Bind (X) & upper rafters to flank!' },
+      { x: 78.5 * TS, y: 14.5 * TS, text: 'BOSS AHEAD: Use Web-Bind (X) & upper rafters to flank!' },
     ],
   };
 }
 
 function buildSector2(): SectorConfig {
-  const cols = 92;
+  const cols = 106;
   const rows = 24;
   const b = new MapBuilder(cols, rows);
 
@@ -398,12 +418,16 @@ function buildSector2(): SectorConfig {
   b.addBrickBlock(57, 69, 19, 23);
   b.addPlatform(59, 67, 12, 'industrial', true);
 
-  // East Oscorp Relay Boss Arena (cols 70..90)
-  b.addBrickBlock(70, 90, 18, 23);
-  b.addBrickBlock(71, 73, 11, 17); // West arena tower
-  b.addPlatform(76, 83, 11, 'industrial', true); // Arena upper catwalk
-  b.addBrickBlock(86, 90, 14, 17); // Extraction Roof
-  b.addWallPillar(91, 2, 23);
+  // Expanded Midtown Substation Rooftop (cols 71..82)
+  b.addBrickBlock(71, 82, 19, 23);
+  b.addPlatform(73, 80, 12, 'industrial', true);
+
+  // East Oscorp Relay Boss Arena (cols 84..104)
+  b.addBrickBlock(84, 104, 18, 23);
+  b.addBrickBlock(85, 87, 11, 17); // West arena tower
+  b.addPlatform(90, 97, 11, 'industrial', true); // Arena upper catwalk
+  b.addBrickBlock(100, 104, 14, 17); // Extraction Roof
+  b.addWallPillar(105, 2, 23);
 
   const anchors: WebAnchor[] = [
     { id: 's2-a1', x: 16 * TS, y: 6.5 * TS, label: 'Neon Sign Truss' },
@@ -411,13 +435,15 @@ function buildSector2(): SectorConfig {
     { id: 's2-a3', x: 36 * TS, y: 5 * TS, label: 'Gargoyle Beam' },
     { id: 's2-a4', x: 51 * TS, y: 6.5 * TS, label: 'Skyline Cable' },
     { id: 's2-a5', x: 63 * TS, y: 5.5 * TS, label: 'Neon Plaza Gantry' },
-    { id: 's2-a6', x: 79.5 * TS, y: 5.5 * TS, label: 'Relay Boss Truss' },
+    { id: 's2-a6', x: 76.5 * TS, y: 5.5 * TS, label: 'Substation Crane' },
+    { id: 's2-a7', x: 93.5 * TS, y: 5.5 * TS, label: 'Relay Boss Truss' },
   ];
 
+  // All benches grounded away from ledges & walls
   const benches: BenchSpot[] = [
     { id: 's2-b1', x: 29 * TS, y: 21 * TS, variant: 'low', used: false },
-    { id: 's2-b2', x: 58.5 * TS, y: 19 * TS, variant: 'low', used: false },
-    { id: 's2-b3', x: 70.5 * TS, y: 18 * TS, variant: 'park', used: false },
+    { id: 's2-b2', x: 59 * TS, y: 19 * TS, variant: 'low', used: false },
+    { id: 's2-b3', x: 76.5 * TS, y: 19 * TS, variant: 'park', used: false },
   ];
 
   const fountains: FountainSpot[] = [
@@ -446,7 +472,7 @@ function buildSector2(): SectorConfig {
     },
     {
       id: 's2-ch3',
-      x: 72 * TS,
+      x: 86 * TS,
       y: 11 * TS,
       state: 'CLOSED',
       animTime: 0,
@@ -455,21 +481,18 @@ function buildSector2(): SectorConfig {
   ];
 
   const collectibles: Collectible[] = [
-    // 3 Required Data Cores
     { id: 's2-c1', x: 21 * TS, y: 10.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 0.2 },
     { id: 's2-c2', x: 42.5 * TS, y: 8.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 1.8 },
-    { id: 's2-c3', x: 79.5 * TS, y: 9.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 3.0 },
-    // Secret Emblems & Artifact Card
+    { id: 's2-c3', x: 93.5 * TS, y: 9.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 3.0 },
     { id: 's2-e1', x: 6.5 * TS, y: 10.8 * TS, kind: 'ARTIFACT_CARD', artifactId: 'SHADOW_CLOAK', collected: false, bobOffset: 0.6, secret: true },
     { id: 's2-e2', x: 35.5 * TS, y: 13.8 * TS, kind: 'EMERALD_CRYSTAL', collected: false, bobOffset: 2.4, secret: true },
     { id: 's2-e3', x: 53.5 * TS, y: 7.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 3.8, secret: true },
-    // Money
     { id: 's2-mn1', x: 30 * TS, y: 9.8 * TS, kind: 'MONEY', collected: false, bobOffset: 0.9 },
     { id: 's2-mn2', x: 63 * TS, y: 10.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.6 },
-    // Pickups
+    { id: 's2-mn3', x: 76.5 * TS, y: 10.8 * TS, kind: 'MONEY', collected: false, bobOffset: 2.3 },
     { id: 's2-w1', x: 31.5 * TS, y: 9.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 1.0 },
     { id: 's2-m1', x: 40 * TS, y: 19.8 * TS, kind: 'MED_KIT', collected: false, bobOffset: 2.1 },
-    { id: 's2-w2', x: 67.5 * TS, y: 17.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 2.9 },
+    { id: 's2-w2', x: 80.5 * TS, y: 17.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 2.9 },
   ];
 
   const enemies: SectorConfig['enemies'] = [
@@ -563,6 +586,21 @@ function buildSector2(): SectorConfig {
       archetype: 'SENTRY',
       faction: 'PUNK',
     },
+    {
+      id: 's2-g7',
+      x: 75 * TS,
+      y: 19 * TS - 60,
+      w: 34,
+      h: 60,
+      facing: -1,
+      hp: 5,
+      maxHp: 5,
+      patrolMinX: 72 * TS,
+      patrolMaxX: 81 * TS,
+      sightRange: 255,
+      archetype: 'GUARD',
+      faction: 'SAMURAI',
+    },
   ];
 
   const boss: SectorConfig['boss'] = {
@@ -570,26 +608,28 @@ function buildSector2(): SectorConfig {
     name: 'KAGE',
     title: 'Shadow Kusarigama Master',
     kind: 'SHINOBI_BOSS',
-    x: 81 * TS,
+    x: 95 * TS,
     y: 18 * TS - 76,
     w: 44,
     h: 76,
-    arenaMinX: 73.5 * TS,
-    arenaMaxX: 85 * TS,
-    triggerX: 72.5 * TS,
-    hp: 22,
+    arenaMinX: 87.5 * TS,
+    arenaMaxX: 99 * TS,
+    triggerX: 86.5 * TS,
+    hp: 42,
     rewardArtifact: 'VITAL_SERUM',
   };
 
   const vents: LaunchVent[] = [
     { id: 's2-v1', x: 11 * TS, y: 18 * TS, w: 32, powerY: -660, cooldown: 0 },
     { id: 's2-v2', x: 47 * TS, y: 21 * TS, w: 32, powerY: -720, cooldown: 0 },
+    { id: 's2-v3', x: 80.5 * TS, y: 19 * TS, w: 32, powerY: -680, cooldown: 0 },
   ];
 
   const crates: BreakableCrate[] = [
     { id: 's2-cr1', x: 7.5 * TS, y: 18 * TS - 26, w: 26, h: 26, broken: false, reward: 'MONEY' },
     { id: 's2-cr2', x: 35 * TS, y: 15 * TS - 26, w: 26, h: 26, broken: false, reward: 'WEB_CANISTER' },
     { id: 's2-cr3', x: 61 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
+    { id: 's2-cr4', x: 74 * TS, y: 12 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
   ];
 
   const sonicSpeakers: SonicSpeaker[] = [
@@ -604,7 +644,7 @@ function buildSector2(): SectorConfig {
     rows,
     tileSize: TS,
     spawn: { x: 3 * TS, y: 16 * TS },
-    exit: { x: 87.5 * TS, y: 14 * TS - 68, w: 46, h: 68 },
+    exit: { x: 101.5 * TS, y: 14 * TS - 68, w: 46, h: 68 },
     skyTop: '#0a081e',
     skyBottom: '#231946',
     accentColor: '#f43f5e',
@@ -623,13 +663,13 @@ function buildSector2(): SectorConfig {
       { x: 15 * TS, y: 13.5 * TS, text: 'Shielded Samurai block frontal hits — Web-Bind (X) or flank!' },
       { x: 30 * TS, y: 19 * TS, text: 'Press Q for Spider-Sense to scan hidden Chests & Artifacts' },
       { x: 65 * TS, y: 17 * TS, text: 'Strike or press S on Sonic Speakers to stun nearby foes!' },
-      { x: 70.5 * TS, y: 15.5 * TS, text: 'BOSS ARENA: Kage leaps & throws kunai — stay mobile!' },
+      { x: 84.5 * TS, y: 15.5 * TS, text: 'BOSS ARENA: Kage leaps & throws kunai — stay mobile!' },
     ],
   };
 }
 
 function buildSector3(): SectorConfig {
-  const cols = 98;
+  const cols = 112;
   const rows = 26;
   const b = new MapBuilder(cols, rows);
 
@@ -653,16 +693,18 @@ function buildSector3(): SectorConfig {
   b.addPlatform(53, 57, 15, 'industrial', true);
   b.addPlatform(53, 57, 9, 'industrial', true);
 
-  // Expanded Reactor Gang Substation (cols 63..74)
+  // Reactor Gang Substation & Sky Bridge (cols 63..87)
   b.addSteelBlock(63, 74, 19, 25);
   b.addPlatform(65, 72, 12, 'industrial', true);
+  b.addSteelBlock(76, 87, 18, 25);
+  b.addPlatform(78, 84, 11, 'industrial', true);
 
-  // Final Citadel Gorgon Arena (cols 75..96)
-  b.addSteelBlock(75, 96, 19, 25);
-  b.addPlatform(77, 81, 13, 'industrial', true);
-  b.addPlatform(84, 88, 13, 'industrial', true);
-  b.addSteelBlock(91, 96, 15, 18); // Exit Spire
-  b.addWallPillar(97, 2, 25);
+  // Final Citadel Gorgon Arena (cols 89..110)
+  b.addSteelBlock(89, 110, 19, 25);
+  b.addPlatform(91, 95, 13, 'industrial', true);
+  b.addPlatform(98, 102, 13, 'industrial', true);
+  b.addSteelBlock(105, 110, 15, 18); // Exit Spire
+  b.addWallPillar(111, 2, 25);
 
   const anchors: WebAnchor[] = [
     { id: 's3-a1', x: 16 * TS, y: 6.5 * TS, label: 'Conduit Crane' },
@@ -670,17 +712,18 @@ function buildSector3(): SectorConfig {
     { id: 's3-a3', x: 39 * TS, y: 5 * TS, label: 'Skylight Truss 2' },
     { id: 's3-a4', x: 55 * TS, y: 4 * TS, label: 'Shaft Hoist' },
     { id: 's3-a5', x: 68 * TS, y: 5.5 * TS, label: 'Substation Crane' },
-    { id: 's3-a6', x: 79 * TS, y: 6.5 * TS, label: 'Citadel Chandelier W' },
-    { id: 's3-a7', x: 86 * TS, y: 6.5 * TS, label: 'Citadel Chandelier E' },
+    { id: 's3-a6', x: 81 * TS, y: 5.5 * TS, label: 'Citadel Bridge Hoist' },
+    { id: 's3-a7', x: 93 * TS, y: 6.5 * TS, label: 'Citadel Chandelier W' },
+    { id: 's3-a8', x: 100 * TS, y: 6.5 * TS, label: 'Citadel Chandelier E' },
   ];
 
   const benches: BenchSpot[] = [
     { id: 's3-b1', x: 4 * TS, y: 19 * TS, variant: 'low', used: false },
-    { id: 's3-b2', x: 55 * TS, y: 22 * TS, variant: 'park', used: false },
+    { id: 's3-b2', x: 55.5 * TS, y: 22 * TS, variant: 'park', used: false },
   ];
 
   const fountains: FountainSpot[] = [
-    { id: 's3-f1', x: 73.2 * TS, y: 19 * TS, used: false },
+    { id: 's3-f1', x: 84.5 * TS, y: 18 * TS, used: false },
   ];
 
   const chests: ChestEntity[] = [
@@ -714,19 +757,15 @@ function buildSector3(): SectorConfig {
   ];
 
   const collectibles: Collectible[] = [
-    // 3 Required Data Cores
     { id: 's3-c1', x: 35 * TS, y: 7.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 0 },
     { id: 's3-c2', x: 68.5 * TS, y: 10.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 1.4 },
-    { id: 's3-c3', x: 82.5 * TS, y: 11.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 2.7 },
-    // Secret Emblems & Crystals
+    { id: 's3-c3', x: 96.5 * TS, y: 11.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 2.7 },
     { id: 's3-e1', x: 21 * TS, y: 9.8 * TS, kind: 'EMERALD_CRYSTAL', collected: false, bobOffset: 0.4, secret: true },
     { id: 's3-e2', x: 55 * TS, y: 7.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 2.0, secret: true },
-    { id: 's3-e3', x: 86 * TS, y: 11.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 3.5, secret: true },
-    // Money
+    { id: 's3-e3', x: 100 * TS, y: 11.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 3.5, secret: true },
     { id: 's3-mn1', x: 22 * TS, y: 20.8 * TS, kind: 'MONEY', collected: false, bobOffset: 0.7 },
     { id: 's3-mn2', x: 40 * TS, y: 20.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.9 },
     { id: 's3-mn3', x: 66.5 * TS, y: 17.8 * TS, kind: 'MONEY', collected: false, bobOffset: 2.8 },
-    // Pickups
     { id: 's3-w1', x: 19.5 * TS, y: 9.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 0.8 },
     { id: 's3-m1', x: 24.5 * TS, y: 20.8 * TS, kind: 'MED_KIT', collected: false, bobOffset: 1.9 },
     { id: 's3-w2', x: 55 * TS, y: 13.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 2.6 },
@@ -823,6 +862,21 @@ function buildSector3(): SectorConfig {
       archetype: 'CAPTAIN',
       faction: 'PUNK',
     },
+    {
+      id: 's3-g7',
+      x: 80 * TS,
+      y: 18 * TS - 60,
+      w: 34,
+      h: 60,
+      facing: -1,
+      hp: 5,
+      maxHp: 5,
+      patrolMinX: 77 * TS,
+      patrolMaxX: 83 * TS,
+      sightRange: 255,
+      archetype: 'CAPTAIN',
+      faction: 'SAMURAI',
+    },
   ];
 
   const boss: SectorConfig['boss'] = {
@@ -830,26 +884,28 @@ function buildSector3(): SectorConfig {
     name: 'MEDUSA',
     title: 'The Gorgon Sovereign',
     kind: 'GORGON_BOSS',
-    x: 84 * TS,
+    x: 98 * TS,
     y: 19 * TS - 84,
     w: 52,
     h: 84,
-    arenaMinX: 75.5 * TS,
-    arenaMaxX: 90 * TS,
-    triggerX: 74.5 * TS,
-    hp: 28,
+    arenaMinX: 89.5 * TS,
+    arenaMaxX: 104 * TS,
+    triggerX: 88.5 * TS,
+    hp: 52,
     rewardArtifact: 'SHADOW_CLOAK',
   };
 
   const vents: LaunchVent[] = [
     { id: 's3-v1', x: 13 * TS, y: 19 * TS, w: 32, powerY: -700, cooldown: 0 },
     { id: 's3-v2', x: 55 * TS, y: 22 * TS, w: 32, powerY: -740, cooldown: 0 },
+    { id: 's3-v3', x: 72.5 * TS, y: 19 * TS, w: 32, powerY: -700, cooldown: 0 },
   ];
 
   const crates: BreakableCrate[] = [
     { id: 's3-cr1', x: 10 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MONEY' },
     { id: 's3-cr2', x: 28.5 * TS, y: 17 * TS - 26, w: 26, h: 26, broken: false, reward: 'WEB_CANISTER' },
     { id: 's3-cr3', x: 64.5 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
+    { id: 's3-cr4', x: 80.5 * TS, y: 11 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
   ];
 
   const laserGates: LaserGate[] = [
@@ -868,7 +924,7 @@ function buildSector3(): SectorConfig {
     rows,
     tileSize: TS,
     spawn: { x: 3 * TS, y: 17 * TS },
-    exit: { x: 93 * TS, y: 15 * TS - 68, w: 46, h: 68 },
+    exit: { x: 107 * TS, y: 15 * TS - 68, w: 46, h: 68 },
     skyTop: '#060c1a',
     skyBottom: '#1c1a38',
     accentColor: '#f59e0b',
@@ -887,13 +943,13 @@ function buildSector3(): SectorConfig {
     hints: [
       { x: 14 * TS, y: 16 * TS, text: 'Choose: Stealth Rafters above or Reactor Conduit below' },
       { x: 55 * TS, y: 15 * TS, text: 'Press S / Attack Terminal to disable East Laser Barrier!' },
-      { x: 73 * TS, y: 16 * TS, text: 'BOSS ARENA: Swing above Medusa to dodge Petrifying Gaze!' },
+      { x: 87 * TS, y: 16 * TS, text: 'BOSS ARENA: Swing above Medusa to dodge Petrifying Gaze!' },
     ],
   };
 }
 
 function buildSector4(): SectorConfig {
-  const cols = 94;
+  const cols = 108;
   const rows = 26;
   const b = new MapBuilder(cols, rows);
 
@@ -911,47 +967,54 @@ function buildSector4(): SectorConfig {
   b.addSteelBlock(37, 49, 20, 25);
   b.addPlatform(40, 47, 10, 'industrial', true);
 
-  // Forge Abyss Gap with Mid-Air Crane Islands (cols 50..65)
+  // Forge Abyss Gap with Mid-Air Crane Islands (cols 50..64)
   b.addPlatform(51, 56, 17, 'industrial', true);
   b.addPlatform(58, 63, 13, 'industrial', true);
   b.addPlatform(53, 58, 8, 'brick', true);
 
-  // Shiro-Oni Cyber-Foundry Boss Arena (cols 66..92)
-  b.addSteelBlock(66, 92, 19, 25);
-  b.addBrickBlock(67, 69, 12, 18); // West arena tower
-  b.addPlatform(73, 81, 12, 'industrial', true);
-  b.addSteelBlock(87, 92, 15, 18); // Extraction Lift
-  b.addWallPillar(93, 2, 25);
+  // Expanded Upper Smelter Deck (cols 65..78)
+  b.addSteelBlock(65, 78, 19, 25);
+  b.addPlatform(67, 74, 11, 'industrial', true);
+
+  // Shiro-Oni Cyber-Foundry Boss Arena (cols 80..106)
+  b.addSteelBlock(80, 106, 19, 25);
+  b.addBrickBlock(81, 83, 12, 18); // West arena tower
+  b.addPlatform(87, 95, 12, 'industrial', true); // Arena upper catwalk
+  b.addSteelBlock(101, 106, 15, 18); // Extraction Lift
+  b.addWallPillar(107, 2, 25);
 
   const anchors: WebAnchor[] = [
     { id: 's4-a1', x: 16.5 * TS, y: 6 * TS, label: 'Foundry Hoist' },
     { id: 's4-a2', x: 28 * TS, y: 5 * TS, label: 'Smelter Truss' },
     { id: 's4-a3', x: 43 * TS, y: 5.5 * TS, label: 'Cooling Tower Hook' },
     { id: 's4-a4', x: 54 * TS, y: 5 * TS, label: 'Molten Abyss Crane' },
-    { id: 's4-a5', x: 64 * TS, y: 6 * TS, label: 'Arena Conduit Wire' },
-    { id: 's4-a6', x: 77 * TS, y: 5.5 * TS, label: 'Foundry Overhead Beam' },
+    { id: 's4-a5', x: 64 * TS, y: 6 * TS, label: 'Smelter Conduit Wire' },
+    { id: 's4-a6', x: 75 * TS, y: 5.5 * TS, label: 'Pre-Arena Hoist' },
+    { id: 's4-a7', x: 91 * TS, y: 5.5 * TS, label: 'Foundry Overhead Beam' },
   ];
 
   const benches: BenchSpot[] = [
     { id: 's4-b1', x: 6 * TS, y: 19 * TS, variant: 'low', used: false },
-    { id: 's4-b2', x: 40 * TS, y: 20 * TS, variant: 'low', used: false },
+    { id: 's4-b2', x: 40.5 * TS, y: 20 * TS, variant: 'low', used: false },
   ];
 
+  // Grounded cleanly in the middle of the Smelter Deck (cols 65..78) away from edges/walls
   const fountains: FountainSpot[] = [
-    { id: 's4-f1', x: 66.5 * TS, y: 19 * TS, used: false },
+    { id: 's4-f1', x: 75.5 * TS, y: 19 * TS, used: false },
   ];
 
   const vents: LaunchVent[] = [
     { id: 's4-v1', x: 13.5 * TS, y: 19 * TS, w: 32, powerY: -720, cooldown: 0 },
     { id: 's4-v2', x: 47 * TS, y: 20 * TS, w: 32, powerY: -720, cooldown: 0 },
     { id: 's4-v3', x: 53.5 * TS, y: 17 * TS, w: 32, powerY: -690, cooldown: 0 },
+    { id: 's4-v4', x: 66.5 * TS, y: 19 * TS, w: 32, powerY: -700, cooldown: 0 },
   ];
 
   const crates: BreakableCrate[] = [
     { id: 's4-cr1', x: 9 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MONEY' },
     { id: 's4-cr2', x: 25 * TS, y: 15 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
     { id: 's4-cr3', x: 55 * TS, y: 8 * TS - 26, w: 26, h: 26, broken: false, reward: 'WEB_CANISTER' },
-    { id: 's4-cr4', x: 70 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
+    { id: 's4-cr4', x: 72 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
   ];
 
   const laserGates: LaserGate[] = [
@@ -963,7 +1026,7 @@ function buildSector4(): SectorConfig {
   ];
 
   const sonicSpeakers: SonicSpeaker[] = [
-    { id: 's4-sp1', x: 74 * TS, y: 19 * TS, cooldown: 0, pulseTimer: 0 },
+    { id: 's4-sp1', x: 88 * TS, y: 19 * TS, cooldown: 0, pulseTimer: 0 },
   ];
 
   const chests: ChestEntity[] = [
@@ -988,7 +1051,7 @@ function buildSector4(): SectorConfig {
     },
     {
       id: 's4-ch3',
-      x: 68 * TS,
+      x: 82 * TS,
       y: 12 * TS,
       state: 'CLOSED',
       animTime: 0,
@@ -998,8 +1061,8 @@ function buildSector4(): SectorConfig {
 
   const collectibles: Collectible[] = [
     { id: 's4-c1', x: 22.5 * TS, y: 7.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 0 },
-    { id: 's4-c2', x: 45.5 * TS, y: 18.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 1.4 },
-    { id: 's4-c3', x: 77 * TS, y: 10.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 2.8 },
+    { id: 's4-c2', x: 70.5 * TS, y: 9.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 1.4 },
+    { id: 's4-c3', x: 91 * TS, y: 10.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 2.8 },
     { id: 's4-e1', x: 7 * TS, y: 10.8 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 0.6, secret: true },
     { id: 's4-e2', x: 60.5 * TS, y: 11.8 * TS, kind: 'EMERALD_CRYSTAL', collected: false, bobOffset: 2.0, secret: true },
     { id: 's4-mn1', x: 29 * TS, y: 19.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.0 },
@@ -1083,6 +1146,21 @@ function buildSector4(): SectorConfig {
       archetype: 'CAPTAIN',
       faction: 'BIKER',
     },
+    {
+      id: 's4-g6',
+      x: 70 * TS,
+      y: 19 * TS - 60,
+      w: 34,
+      h: 60,
+      facing: -1,
+      hp: 5,
+      maxHp: 5,
+      patrolMinX: 67.5 * TS,
+      patrolMaxX: 74 * TS,
+      sightRange: 260,
+      archetype: 'CAPTAIN',
+      faction: 'SAMURAI',
+    },
   ];
 
   const boss: SectorConfig['boss'] = {
@@ -1090,14 +1168,14 @@ function buildSector4(): SectorConfig {
     name: 'SHIRO-ONI',
     title: 'Cyber-Foundry Blade Master',
     kind: 'SHINOBI_BOSS',
-    x: 80 * TS,
+    x: 94 * TS,
     y: 19 * TS - 76,
     w: 44,
     h: 76,
-    arenaMinX: 70.5 * TS,
-    arenaMaxX: 85.5 * TS,
-    triggerX: 69.5 * TS,
-    hp: 30,
+    arenaMinX: 84.5 * TS,
+    arenaMaxX: 99.5 * TS,
+    triggerX: 83.5 * TS,
+    hp: 60,
     rewardArtifact: 'ARC_THRUSTER',
   };
 
@@ -1109,7 +1187,7 @@ function buildSector4(): SectorConfig {
     rows,
     tileSize: TS,
     spawn: { x: 3 * TS, y: 17 * TS },
-    exit: { x: 88.5 * TS, y: 15 * TS - 68, w: 46, h: 68 },
+    exit: { x: 102.5 * TS, y: 15 * TS - 68, w: 46, h: 68 },
     skyTop: '#0b071c',
     skyBottom: '#2b123f',
     accentColor: '#fb7185',
@@ -1129,13 +1207,13 @@ function buildSector4(): SectorConfig {
     hints: [
       { x: 33 * TS, y: 11.5 * TS, text: 'Terminal Ahead: Press S / Attack to drop the Foundry Laser Gate!' },
       { x: 54 * TS, y: 15 * TS, text: 'Use Steam Vents & Web Anchors to cross the Foundry Abyss!' },
-      { x: 73 * TS, y: 16.5 * TS, text: 'Activate Sonic Speaker (S / Attack) to stagger Shiro-Oni!' },
+      { x: 87 * TS, y: 16.5 * TS, text: 'Activate Sonic Speaker (S / Attack) to stagger Shiro-Oni!' },
     ],
   };
 }
 
 function buildSector5(): SectorConfig {
-  const cols = 96;
+  const cols = 112;
   const rows = 26;
   const b = new MapBuilder(cols, rows);
 
@@ -1157,20 +1235,25 @@ function buildSector5(): SectorConfig {
   b.addPlatform(50, 56, 14, 'brick', true);
   b.addPlatform(57, 62, 9, 'brick', true);
 
-  // St. Patrick's Bell Tower Final Arena (cols 65..94)
-  b.addBrickBlock(65, 94, 19, 25);
-  b.addPlatform(69, 74, 12, 'brick', true); // West Bell Balcony
-  b.addPlatform(82, 87, 12, 'brick', true); // East Bell Balcony
-  b.addBrickBlock(89, 94, 14, 18); // Final Extraction Spire
-  b.addWallPillar(95, 2, 25);
+  // Expanded Gothic Nave Sanctum (cols 65..79)
+  b.addBrickBlock(65, 79, 19, 25);
+  b.addPlatform(67, 74, 12, 'brick', true);
+
+  // St. Patrick's Bell Tower Final Arena (cols 81..110)
+  b.addBrickBlock(81, 110, 19, 25);
+  b.addPlatform(85, 90, 12, 'brick', true); // West Bell Balcony
+  b.addPlatform(98, 103, 12, 'brick', true); // East Bell Balcony
+  b.addBrickBlock(105, 110, 14, 18); // Final Extraction Spire
+  b.addWallPillar(111, 2, 25);
 
   const anchors: WebAnchor[] = [
     { id: 's5-a1', x: 17.5 * TS, y: 6.5 * TS, label: 'Cathedral Gargoyle W' },
     { id: 's5-a2', x: 33 * TS, y: 5.5 * TS, label: 'Rose Window Truss' },
     { id: 's5-a3', x: 47 * TS, y: 6 * TS, label: 'Spire Buttress' },
     { id: 's5-a4', x: 58 * TS, y: 4.5 * TS, label: 'Belfry Hoist' },
-    { id: 's5-a5', x: 72 * TS, y: 5.5 * TS, label: 'Bell Tower Beam W' },
-    { id: 's5-a6', x: 84 * TS, y: 5.5 * TS, label: 'Bell Tower Beam E' },
+    { id: 's5-a5', x: 71 * TS, y: 5.5 * TS, label: 'Gothic Nave Beam' },
+    { id: 's5-a6', x: 88 * TS, y: 5.5 * TS, label: 'Bell Tower Beam W' },
+    { id: 's5-a7', x: 100 * TS, y: 5.5 * TS, label: 'Bell Tower Beam E' },
   ];
 
   const benches: BenchSpot[] = [
@@ -1178,20 +1261,22 @@ function buildSector5(): SectorConfig {
     { id: 's5-b2', x: 52 * TS, y: 21 * TS, variant: 'park', used: false },
   ];
 
+  // Grounded squarely inside the Gothic Nave landing (cols 65..79) before Venom's Arena
   const fountains: FountainSpot[] = [
-    { id: 's5-f1', x: 64.2 * TS, y: 19 * TS, used: false },
+    { id: 's5-f1', x: 77 * TS, y: 19 * TS, used: false },
   ];
 
   const vents: LaunchVent[] = [
     { id: 's5-v1', x: 14.5 * TS, y: 19 * TS, w: 32, powerY: -720, cooldown: 0 },
     { id: 's5-v2', x: 49.5 * TS, y: 21 * TS, w: 32, powerY: -740, cooldown: 0 },
-    { id: 's5-v3', x: 67.5 * TS, y: 19 * TS, w: 32, powerY: -710, cooldown: 0 },
+    { id: 's5-v3', x: 83.5 * TS, y: 19 * TS, w: 32, powerY: -710, cooldown: 0 },
   ];
 
   const crates: BreakableCrate[] = [
     { id: 's5-cr1', x: 10 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'WEB_CANISTER' },
     { id: 's5-cr2', x: 37 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
     { id: 's5-cr3', x: 60 * TS, y: 21 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
+    { id: 's5-cr4', x: 73 * TS, y: 19 * TS - 26, w: 26, h: 26, broken: false, reward: 'MED_KIT' },
   ];
 
   const laserGates: LaserGate[] = [
@@ -1202,10 +1287,10 @@ function buildSector5(): SectorConfig {
     { id: 's5-term1', x: 59 * TS, y: 9 * TS, gateId: 's5-gate1', activated: false, label: 'Belfry Sanctum Lock' },
   ];
 
-  // Two Cathedral Bell Sonic Speakers inside the Venom Arena!
+  // Two Cathedral Bell Sonic Speakers inside the Venom Arena
   const sonicSpeakers: SonicSpeaker[] = [
-    { id: 's5-bell-w', x: 71.5 * TS, y: 12 * TS, cooldown: 0, pulseTimer: 0 },
-    { id: 's5-bell-e', x: 84.5 * TS, y: 12 * TS, cooldown: 0, pulseTimer: 0 },
+    { id: 's5-bell-w', x: 87.5 * TS, y: 12 * TS, cooldown: 0, pulseTimer: 0 },
+    { id: 's5-bell-e', x: 100.5 * TS, y: 12 * TS, cooldown: 0, pulseTimer: 0 },
   ];
 
   const chests: ChestEntity[] = [
@@ -1229,8 +1314,8 @@ function buildSector5(): SectorConfig {
     },
     {
       id: 's5-ch3',
-      x: 53 * TS,
-      y: 14 * TS,
+      x: 70.5 * TS,
+      y: 12 * TS,
       state: 'CLOSED',
       animTime: 0,
       reward: 'MONEY_STASH',
@@ -1241,13 +1326,13 @@ function buildSector5(): SectorConfig {
   const collectibles: Collectible[] = [
     { id: 's5-c1', x: 24 * TS, y: 11.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 0.2 },
     { id: 's5-c2', x: 59.5 * TS, y: 7.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 1.6 },
-    { id: 's5-c3', x: 78 * TS, y: 17.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 3.1 },
+    { id: 's5-c3', x: 94 * TS, y: 17.8 * TS, kind: 'DATA_CORE', collected: false, bobOffset: 3.1 },
     { id: 's5-e1', x: 30 * TS, y: 13.8 * TS, kind: 'EMERALD_CRYSTAL', collected: false, bobOffset: 0.8, secret: true },
-    { id: 's5-e2', x: 71.5 * TS, y: 10.2 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 2.3, secret: true },
+    { id: 's5-e2', x: 87.5 * TS, y: 10.2 * TS, kind: 'SPIDER_EMBLEM', collected: false, bobOffset: 2.3, secret: true },
     { id: 's5-mn1', x: 22 * TS, y: 19.8 * TS, kind: 'MONEY', collected: false, bobOffset: 0.5 },
     { id: 's5-mn2', x: 42 * TS, y: 17.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.7 },
     { id: 's5-w1', x: 43 * TS, y: 9.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 1.1 },
-    { id: 's5-m1', x: 66 * TS, y: 17.8 * TS, kind: 'MED_KIT', collected: false, bobOffset: 2.5 },
+    { id: 's5-m1', x: 82 * TS, y: 17.8 * TS, kind: 'MED_KIT', collected: false, bobOffset: 2.5 },
   ];
 
   const enemies: SectorConfig['enemies'] = [
@@ -1273,8 +1358,8 @@ function buildSector5(): SectorConfig {
       w: 34,
       h: 60,
       facing: -1,
-      hp: 6,
-      maxHp: 6,
+      hp: 5,
+      maxHp: 5,
       patrolMinX: 34.5 * TS,
       patrolMaxX: 45 * TS,
       sightRange: 260,
@@ -1288,8 +1373,8 @@ function buildSector5(): SectorConfig {
       w: 32,
       h: 54,
       facing: 1,
-      hp: 6,
-      maxHp: 6,
+      hp: 4,
+      maxHp: 4,
       patrolMinX: 36.5 * TS,
       patrolMaxX: 43.5 * TS,
       sightRange: 245,
@@ -1303,13 +1388,28 @@ function buildSector5(): SectorConfig {
       w: 34,
       h: 60,
       facing: -1,
-      hp: 8,
+      hp: 6,
       maxHp: 6,
       patrolMinX: 49 * TS,
       patrolMaxX: 61 * TS,
       sightRange: 265,
       archetype: 'CAPTAIN',
       faction: 'SAMURAI',
+    },
+    {
+      id: 's5-g5',
+      x: 69 * TS,
+      y: 19 * TS - 54,
+      w: 32,
+      h: 54,
+      facing: -1,
+      hp: 5,
+      maxHp: 5,
+      patrolMinX: 65.5 * TS,
+      patrolMaxX: 74 * TS,
+      sightRange: 255,
+      archetype: 'CAPTAIN',
+      faction: 'BIKER',
     },
   ];
 
@@ -1318,14 +1418,14 @@ function buildSector5(): SectorConfig {
     name: 'VENOM',
     title: 'Lethal Symbiote Protector',
     kind: 'VENOM_BOSS',
-    x: 82 * TS,
+    x: 98 * TS,
     y: 19 * TS - 84,
     w: 56,
     h: 84,
-    arenaMinX: 66 * TS,
-    arenaMaxX: 88.5 * TS,
-    triggerX: 67.5 * TS,
-    hp: 86,
+    arenaMinX: 82 * TS,
+    arenaMaxX: 104.5 * TS,
+    triggerX: 83.5 * TS,
+    hp: 74,
     rewardArtifact: 'VITAL_SERUM',
   };
 
@@ -1337,7 +1437,7 @@ function buildSector5(): SectorConfig {
     rows,
     tileSize: TS,
     spawn: { x: 3 * TS, y: 17 * TS },
-    exit: { x: 90.5 * TS, y: 14 * TS - 68, w: 46, h: 68 },
+    exit: { x: 106.5 * TS, y: 14 * TS - 68, w: 46, h: 68 },
     skyTop: '#030712',
     skyBottom: '#17102f',
     accentColor: '#38bdf8',
@@ -1356,7 +1456,7 @@ function buildSector5(): SectorConfig {
     boss,
     hints: [
       { x: 59 * TS, y: 7.5 * TS, text: 'Terminal: Hack the Belfry Lock (S / Attack) to open the Arena!' },
-      { x: 66 * TS, y: 16 * TS, text: 'FINAL SHOWDOWN: Ring Cathedral Sonic Bells (S / Attack) to stun Venom!' },
+      { x: 82 * TS, y: 16 * TS, text: 'FINAL SHOWDOWN: Ring Cathedral Sonic Bells (S / Attack) to stun Venom!' },
     ],
   };
 }

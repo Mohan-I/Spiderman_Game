@@ -1,5 +1,6 @@
 export type GameState =
   | 'TITLE_MENU'
+  | 'STORY_INTRO'
   | 'PLAYING'
   | 'PAUSED'
   | 'SECTOR_CLEAR'
@@ -255,6 +256,27 @@ export interface BossEntity extends BossConfig {
   sonicStunTimer?: number;
 }
 
+export interface DroneEntity {
+  id: string;
+  anchorId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  homeX: number;
+  homeY: number;
+  vx: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  animTime: number;
+  bombCooldown: number;
+  telegraphTimer: number;
+  webTimer: number;
+  hitFlashTimer: number;
+  destroyed: boolean;
+}
+
 export interface WebProjectile {
   id: string;
   x: number;
@@ -271,7 +293,7 @@ export interface EnemyProjectile {
   vx: number;
   vy: number;
   life: number;
-  kind: 'KUNAI' | 'VENOM_ORB' | 'EMERALD_ORB' | 'SYMBIOTE_GLOB';
+  kind: 'KUNAI' | 'VENOM_ORB' | 'EMERALD_ORB' | 'SYMBIOTE_GLOB' | 'DRONE_BOMB';
   damage: number;
   radius: number;
 }

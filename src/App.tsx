@@ -1,6 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, Pause, Play, RotateCcw } from 'lucide-react';
-import { ARTIFACT_CATALOG, GUI_PATHS, loadAllGameAssets, SPIDERMAN_FRAMES } from './game/assets';
+import {
+  Volume2,
+  VolumeX,
+  Play,
+  RotateCcw,
+  RefreshCw,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  SkipForward,
+  Home,
+} from 'lucide-react';
+import {
+  ARTIFACT_CATALOG,
+  GUI_PATHS,
+  loadAllGameAssets,
+  SPIDERMAN_FRAMES,
+  STORY_SCENES,
+} from './game/assets';
 import { SpiderGameEngine, VIEW_H, VIEW_W } from './game/engine';
 import { HudSnapshot, UpgradeId } from './game/types';
 
@@ -49,21 +66,24 @@ function formatTime(sec: number): string {
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hudAvatarCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<SpiderGameEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [logoFailed, setLogoFailed] = useState(false);
-  const [splashVisible, setSplashVisible] = useState(true);
-  const [showControls, setShowControls] = useState(false);
+  const [storyIndex, setStoryIndex] = useState(0);
 
   useEffect(() => {
-    const splashTimer = window.setTimeout(() => setSplashVisible(false), 2400);
-    return () => window.clearTimeout(splashTimer);
-  }, []);
+    const preloadUrls = [
+      GUI_PATHS.menuBg,
+      GUI_PATHS.gameOverBg,
+      GUI_PATHS.victoryBg,
+      ...STORY_SCENES.map((s) => s.image),
+    ];
+    for (const url of preloadUrls) {
+      const img = new Image();
+      img.src = url;
+    }
 
-  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -78,14 +98,6 @@ export default function App() {
       .then((assets) => {
         if (cancelled) return;
         engine.setAssets(assets);
-        if (portraitCanvasRef.current) {
-          const pCtx = portraitCanvasRef.current.getContext('2d');
-          if (pCtx) {
-            const f = SPIDERMAN_FRAMES.heroEmblem;
-            pCtx.clearRect(0, 0, f.w, f.h);
-            pCtx.drawImage(assets.spidermanSheet, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
-          }
-        }
         if (hudAvatarCanvasRef.current) {
           const aCtx = hudAvatarCanvasRef.current.getContext('2d');
           if (aCtx) {
@@ -107,6 +119,35 @@ export default function App() {
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (hud.gameState !== 'STORY_INTRO') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowRight' || e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        if (storyIndex + 1 < STORY_SCENES.length) {
+          setStoryIndex((prev) => prev + 1);
+        } else {
+          engineRef.current?.startNewGame();
+        }
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        setStoryIndex((prev) => Math.max(0, prev - 1));
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        engineRef.current?.startNewGame();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hud.gameState, storyIndex]);
+
+  const handleOpenStory = () => {
+    setStoryIndex(0);
+    engineRef.current?.openStoryIntro();
+  };
+
+  const activeScene = STORY_SCENES[storyIndex] ?? STORY_SCENES[0];
 
   const upgradeChoices: {
     id: UpgradeId;
@@ -145,13 +186,8 @@ export default function App() {
     .slice(0, 3);
 
   return (
-    <div
-      className={`relative h-screen w-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-between overflow-hidden ${
-        hud.gameState === 'TITLE_MENU' ? 'p-0' : 'px-4 py-3'
-      }`}
-    >
+    <div className="h-screen w-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-between px-4 py-3 overflow-hidden">
       {/* Slim Top HUD Bar */}
-      {hud.gameState !== 'TITLE_MENU' && (
       <header className="w-full max-w-[1060px] flex items-center justify-between gap-4 px-3.5 py-2 bg-slate-900/95 border border-slate-800 rounded-lg shadow-lg">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-md bg-slate-950 border border-slate-700/80 overflow-hidden shrink-0 flex items-center justify-center">
@@ -172,84 +208,27 @@ export default function App() {
           </div>
         </div>
 
-        {/* Vital Meters (Non-hue-only: explicit numerical counts + bars) */}
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-300">HP</span>
-            <div className="flex items-center gap-1">
-              {Array.from({ length: hud.maxHp }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={`h-2.5 w-3.5 rounded-xs transition-colors ${
-                    idx < hud.hp ? 'bg-red-500' : 'bg-slate-800 border border-slate-700'
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="font-mono-num text-xs text-slate-200 whitespace-nowrap">
-              {hud.hp}/{hud.maxHp}
-            </span>
-            {hud.aegisShield && (
-              <span className="font-mono-num text-xs font-semibold text-sky-300 whitespace-nowrap">
-                +WARD
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-300">WEB</span>
-            <div className="flex items-center gap-1">
-              {Array.from({ length: hud.maxWebAmmo }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={`h-2.5 w-2.5 rounded-xs transition-colors ${
-                    idx < hud.webAmmo ? 'bg-sky-400' : 'bg-slate-800 border border-slate-700'
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="font-mono-num text-xs text-slate-200 whitespace-nowrap">
-              {hud.webAmmo}/{hud.maxWebAmmo}
-            </span>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-2.5 text-xs text-slate-300 font-mono-num border-l border-slate-800 pl-3">
-            <span className={hud.exitUnlocked ? 'text-emerald-400 font-semibold' : 'text-sky-300'}>
-              CORES {hud.coresCollected}/{hud.coresTotal}
-            </span>
-            <span className="text-slate-600">/</span>
-            <span className="text-cyan-300">
-              CARDS {hud.artifacts.length}
-            </span>
-            <span className="text-slate-600">/</span>
-            <span className="text-amber-300">
-              CHESTS {hud.chestsOpened}/{hud.chestsTotal}
-            </span>
-            <span className="text-slate-600">/</span>
-            <span className="text-white font-bold">
-              {hud.score.toLocaleString()} PTS
-            </span>
-          </div>
+        {/* Mission Counters (HP & Web are displayed in the comic stage HUD) */}
+        <div className="hidden sm:flex items-center gap-3 text-xs text-slate-300 font-mono-num">
+          <span className={hud.exitUnlocked ? 'text-emerald-400 font-semibold' : 'text-sky-300'}>
+            CORES {hud.coresCollected}/{hud.coresTotal}
+          </span>
+          <span className="text-slate-600">/</span>
+          <span className="text-cyan-300">
+            CARDS {hud.artifacts.length}
+          </span>
+          <span className="text-slate-600">/</span>
+          <span className="text-amber-300">
+            CHESTS {hud.chestsOpened}/{hud.chestsTotal}
+          </span>
+          <span className="text-slate-600">/</span>
+          <span className="text-white font-bold">
+            {hud.score.toLocaleString()} PTS
+          </span>
         </div>
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {hud.gameState === 'PLAYING' || hud.gameState === 'PAUSED' ? (
-            <button
-              type="button"
-              onClick={() => engineRef.current?.togglePause()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              aria-label={hud.gameState === 'PAUSED' ? 'Resume game' : 'Pause game'}
-            >
-              {hud.gameState === 'PAUSED' ? (
-                <Play className="w-3.5 h-3.5" />
-              ) : (
-                <Pause className="w-3.5 h-3.5" />
-              )}
-              <span>{hud.gameState === 'PAUSED' ? 'Resume' : 'Pause'}</span>
-            </button>
-          ) : null}
-
           <button
             type="button"
             onClick={() => engineRef.current?.toggleMute()}
@@ -265,21 +244,10 @@ export default function App() {
           </button>
         </div>
       </header>
-      )}
 
       {/* Main 16:9 Canvas Stage */}
-      <main
-        className={`relative flex-1 w-full flex items-center justify-center min-h-0 ${
-          hud.gameState === 'TITLE_MENU' ? 'max-w-none m-0' : 'max-w-[1060px] my-2'
-        }`}
-      >
-        <div
-          className={`relative w-full h-full max-h-full bg-slate-900 overflow-hidden flex items-center justify-center ${
-            hud.gameState === 'TITLE_MENU'
-              ? ''
-              : 'aspect-video border border-slate-800 rounded-lg shadow-2xl'
-          }`}
-        >
+      <main className="relative flex-1 w-full max-w-[1060px] my-2 flex items-center justify-center min-h-0">
+        <div className="relative w-full h-full max-h-full aspect-video bg-slate-900 border border-slate-800 rounded-lg overflow-hidden shadow-2xl flex items-center justify-center">
           <canvas
             ref={canvasRef}
             width={VIEW_W}
@@ -287,9 +255,149 @@ export default function App() {
             className="pixel-canvas w-full h-full object-contain block"
           />
 
+          {/* Comic-Style Top-Left HP, Web Strand & Speech-Bubble Pause HUD */}
+          {(hud.gameState === 'PLAYING' || hud.gameState === 'PAUSED') && (
+            <div className="absolute top-3 left-3 z-20 flex items-start select-none">
+              {/* Comic Speech-Bubble Pause Button */}
+              <button
+                type="button"
+                onClick={() => engineRef.current?.togglePause()}
+                aria-label={hud.gameState === 'PAUSED' ? 'Resume game' : 'Pause game'}
+                title="Pause (Esc / P)"
+                className="relative z-30 -mr-2 mt-0.5 w-11 h-12 shrink-0 cursor-pointer transition-transform hover:scale-105 active:scale-95 focus:outline-none"
+              >
+                <svg viewBox="0 0 44 48" className="w-full h-full drop-shadow-[0_3px_4px_rgba(0,0,0,0.8)]">
+                  <path
+                    d="M4 5 L34 3 L35 19 L43 22 L35 26 L34 42 L6 43 Z"
+                    fill="#ffffff"
+                    stroke="#020617"
+                    strokeWidth="2.8"
+                    strokeLinejoin="round"
+                  />
+                  {hud.gameState === 'PAUSED' ? (
+                    <polygon points="15,15 15,31 28,23" fill="#020617" />
+                  ) : (
+                    <>
+                      <rect x="14" y="15" width="4.5" height="16" rx="1" fill="#020617" />
+                      <rect x="22" y="15" width="4.5" height="16" rx="1" fill="#020617" />
+                    </>
+                  )}
+                </svg>
+              </button>
+
+              {/* Spider-Man Pixel Mask Medallion */}
+              <div className="relative z-20 w-12 h-14 -mr-3 rounded-[48%] bg-white border-[2.5px] border-slate-950 shadow-[0_4px_8px_rgba(0,0,0,0.75)] flex items-center justify-center p-1 shrink-0">
+                <img
+                  src={GUI_PATHS.maskIcon}
+                  alt="Spider-Man Mask"
+                  referrerPolicy="no-referrer"
+                  className="pixel-canvas w-full h-full object-contain"
+                />
+              </div>
+
+              {/* Angled Green Halftone HP Bar + Braided White Web Strand Bar */}
+              <div className="flex flex-col pt-1">
+                {/* HP Bar */}
+                <div className="flex items-center gap-1.5">
+                  <div
+                    className="relative h-5 w-36 sm:w-44 bg-white border-[2.5px] border-slate-950 shadow-[0_3px_6px_rgba(0,0,0,0.7)] overflow-hidden"
+                    style={{ transform: 'skewX(-12deg)' }}
+                  >
+                    <div className="absolute inset-[2px] bg-slate-950 overflow-hidden">
+                      <div
+                        className="h-full transition-all duration-150 relative"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, (hud.hp / hud.maxHp) * 100))}%`,
+                          background: 'linear-gradient(90deg, #16a34a 0%, #22e500 55%, #4ade80 100%)',
+                        }}
+                      >
+                        <div
+                          className="absolute inset-0 opacity-55"
+                          style={{
+                            backgroundImage: 'radial-gradient(#064e3b 1.35px, transparent 1.35px)',
+                            backgroundSize: '5px 5px',
+                            maskImage: 'linear-gradient(90deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.08) 85%)',
+                            WebkitMaskImage:
+                              'linear-gradient(90deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.08) 85%)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 px-1.5 py-0.5 bg-slate-950/85 border border-slate-800 rounded-xs font-mono-num text-[11px] font-bold text-emerald-300 shadow-sm whitespace-nowrap">
+                    <span>
+                      HP {hud.hp}/{hud.maxHp}
+                    </span>
+                    {hud.aegisShield && <span className="text-sky-300">+WARD</span>}
+                  </div>
+                </div>
+
+                {/* Braided White Spider-Web Strand Bar */}
+                <div className="flex items-center gap-1.5 mt-1 pl-2">
+                  <div className="relative w-32 sm:w-40 h-4">
+                    <svg viewBox="0 0 180 16" className="w-full h-full drop-shadow-[0_2px_3px_rgba(0,0,0,0.85)]">
+                      {/* Dark web strand backing */}
+                      <path
+                        d="M2,8 Q16,2 30,8 T58,8 T86,8 T114,8 T142,8 T176,8"
+                        fill="none"
+                        stroke="#020617"
+                        strokeWidth="8"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M2,8 Q16,14 30,8 T58,8 T86,8 T114,8 T142,8 T176,8"
+                        fill="none"
+                        stroke="#0f172a"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                      />
+                      <defs>
+                        <clipPath id="web-ammo-clip">
+                          <rect
+                            x="0"
+                            y="0"
+                            width={(hud.webAmmo / Math.max(1, hud.maxWebAmmo)) * 180}
+                            height="16"
+                          />
+                        </clipPath>
+                      </defs>
+                      {/* Active white braided web fill */}
+                      <g clipPath="url(#web-ammo-clip)">
+                        <path
+                          d="M2,8 Q16,2 30,8 T58,8 T86,8 T114,8 T142,8 T176,8"
+                          fill="none"
+                          stroke="#f8fafc"
+                          strokeWidth="4.2"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M2,8 Q16,14 30,8 T58,8 T86,8 T114,8 T142,8 T176,8"
+                          fill="none"
+                          stroke="#cbd5e1"
+                          strokeWidth="3.2"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M2,8 L176,8"
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    </svg>
+                  </div>
+                  <span className="px-1.5 py-0.5 bg-slate-950/85 border border-slate-800 rounded-xs font-mono-num text-[11px] font-bold text-slate-100 shadow-sm whitespace-nowrap">
+                    WEB {hud.webAmmo}/{hud.maxWebAmmo}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Active Boss Encounter Health Bar */}
           {hud.gameState === 'PLAYING' && hud.activeBoss && (
-            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-2 bg-slate-950/90 border border-rose-900/80 rounded-md">
+            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 w-64 sm:w-72 px-3 py-1.5 bg-slate-950/90 border border-rose-900/80 rounded-md">
               <div className="flex items-baseline justify-between gap-3 mb-1">
                 <div className="flex items-baseline gap-2 min-w-0">
                   <span className="font-display text-sm font-bold tracking-wide text-rose-400">
@@ -370,124 +478,259 @@ export default function App() {
             </div>
           )}
 
-          {/* TITLE MENU OVERLAY */}
+          {/* STYLISH COMIC TITLE MENU (uses background.png) */}
           {hud.gameState === 'TITLE_MENU' && (
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/70 to-slate-950/10 flex items-center p-5 sm:p-10">
-              <div className="w-full max-w-[1100px] mx-auto grid grid-cols-1 md:grid-cols-[minmax(280px,420px)_1fr] items-center gap-8 md:gap-16">
-                <section className="w-full max-w-md rounded-xl border border-white/15 bg-slate-950/75 p-5 sm:p-7 shadow-2xl backdrop-blur-md">
-                  <div className="flex items-center gap-3 mb-5">
-                    <div className="h-14 w-14 shrink-0 rounded-lg border border-slate-700 bg-slate-900/90 flex items-center justify-center overflow-hidden">
-                      <canvas
-                        ref={portraitCanvasRef}
-                        width={SPIDERMAN_FRAMES.heroEmblem.w}
-                        height={SPIDERMAN_FRAMES.heroEmblem.h}
-                        className="pixel-canvas max-w-full max-h-full"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      {!logoFailed ? (
-                        <img
-                          src={GUI_PATHS.titleLogo}
-                          alt="Spider-Man"
-                          onError={() => setLogoFailed(true)}
-                          className="h-12 sm:h-14 max-w-full object-contain object-left drop-shadow-lg"
-                        />
-                      ) : (
-                        <h1 className="font-display text-3xl font-bold tracking-tight text-amber-400">
-                          SPIDER-MAN
-                        </h1>
-                      )}
-                      <p className="font-display text-xs tracking-[0.24em] text-slate-300">
-                        ROOFTOP RECON
-                      </p>
-                    </div>
+            <div className="absolute inset-0 z-30 overflow-hidden select-none">
+              <img
+                src={GUI_PATHS.menuBg}
+                alt="Spider-Man vs Venom"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover object-center"
+              />
+              {/* Bottom-heavy dark comic gradient so Venom, Spider-Man & yellow logo stay vivid */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(2,6,23,0.12) 0%, rgba(2,6,23,0.45) 48%, rgba(2,6,23,0.94) 84%, rgba(2,6,23,0.98) 100%)',
+                }}
+              />
+
+              {/* Top-right compact Audio button */}
+              <div className="absolute top-3 right-3 z-20">
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.toggleMute()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-950/90 hover:bg-slate-800 text-slate-100 border-2 border-slate-700 rounded-md shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {hud.muted ? (
+                    <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5 text-sky-400" />
+                  )}
+                  <span>{hud.muted ? 'Music Muted' : 'Music On'}</span>
+                </button>
+              </div>
+
+              {/* Lower-Centered Comic Action Dock */}
+              <div className="relative z-10 h-full flex flex-col items-center justify-end pb-5 px-6">
+                <div className="w-full max-w-xl bg-slate-950/92 border-[2.5px] border-white shadow-[6px_6px_0_#dc2626] rounded-md px-5 py-4 text-center space-y-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span className="px-2 py-0.5 bg-amber-300 text-slate-950 font-display font-bold tracking-wider uppercase border border-slate-950">
+                      ISSUE #01 · ROOFTOP RECON
+                    </span>
+                    <span className="font-mono-num text-slate-300">
+                      5 Sectors · Artifact Chests · Venom Boss Finale
+                    </span>
                   </div>
 
-                  <p className="text-sm leading-relaxed text-slate-300 mb-5">
-                    The city is under siege. Swing through five sectors, recover the data cores, and take down the bosses.
+                  <p className="text-xs sm:text-sm text-slate-200 leading-snug max-w-lg mx-auto">
+                    Swing across stormy New York rooftops, crack chests for Artifact Cards, ambush guards, and battle Venom atop St. Patrick&apos;s Bell Tower.
                   </p>
 
-                  <div className="space-y-2.5">
+                  {loadError && <p className="text-xs text-rose-400">{loadError}</p>}
+
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={handleOpenStory}
+                      disabled={!hud.assetsReady}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-display font-bold tracking-wide uppercase bg-red-600 hover:bg-red-500 disabled:bg-slate-700 text-white border-2 border-white shadow-[3px_3px_0_#020617] rounded-sm transition-transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      <span>{hud.assetsReady ? 'Start Mission' : 'Loading Sprites...'}</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => engineRef.current?.startNewGame()}
                       disabled={!hud.assetsReady}
-                      className="w-full flex items-center justify-between rounded-md bg-red-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-wait disabled:bg-slate-700"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-slate-100 border-2 border-slate-600 rounded-sm transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <span>{hud.assetsReady ? 'Start Mission' : 'Loading Game Assets...'}</span>
-                      <span aria-hidden="true">→</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowControls((visible) => !visible)}
-                      aria-expanded={showControls}
-                      className="w-full rounded-md border border-slate-600 bg-slate-900/80 px-4 py-2.5 text-left text-sm font-semibold text-slate-100 transition-colors hover:border-slate-400 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    >
-                      {showControls ? 'Hide field guide' : 'Field guide & controls'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => engineRef.current?.toggleMute()}
-                      aria-pressed={!hud.muted}
-                      className="w-full flex items-center gap-2 rounded-md px-4 py-2 text-left text-sm text-slate-300 transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    >
-                      {hud.muted ? (
-                        <VolumeX className="h-4 w-4 text-rose-400" />
-                      ) : (
-                        <Volume2 className="h-4 w-4 text-sky-300" />
-                      )}
-                      {hud.muted ? 'Sound off' : 'Sound on'}
+                      <Play className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Skip Story</span>
                     </button>
                   </div>
 
-                  {showControls && (
-                    <div className="mt-4 border-t border-slate-700 pt-4 text-xs text-slate-300">
-                      <h2 className="mb-2 font-semibold text-white">Field guide</h2>
-                      <p className="leading-relaxed">
-                        Move with A/D or arrows · Jump with Space · Swing with E/Shift · Attack with Z/click · Web-bind with X/right-click · Interact with S/F · Spider-Sense with Q.
-                      </p>
-                      <p className="mt-2 text-slate-400">
-                        Open chests for suit perks, and flank enemies or strike from above for bonus damage.
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-800 pt-3 text-[11px] text-slate-400">
-                    <span>{hud.assetsReady ? 'READY TO DEPLOY' : 'PREPARING YOUR LOADOUT'}</span>
-                    <span className="font-mono-num">MADE BY MOHAN YADAV</span>
+                  <div className="text-[11px] font-mono-num text-slate-400">
+                    WASD / Arrows Move · Space Jump · E Swing · Z Attack · X Web · S Open/Rest
                   </div>
-                  {loadError && (
-                    <p role="alert" className="mt-3 text-xs text-rose-400">
-                      {loadError}
-                    </p>
-                  )}
-                </section>
-
-                <div className="hidden md:block self-end pb-5 text-right">
-                  <p className="font-display text-sm font-semibold tracking-[0.32em] text-sky-200">
-                    NEW YORK CITY
-                  </p>
-                  <h2 className="mt-2 font-display text-4xl lg:text-5xl font-bold uppercase leading-tight text-white drop-shadow-lg">
-                    Your city.<br />Your responsibility.
-                  </h2>
-                  <p className="mt-3 text-sm text-slate-300">
-                    Queens Park Overpass · Sector 01
-                  </p>
                 </div>
               </div>
             </div>
           )}
 
-          {/* PAUSE OVERLAY */}
-          {hud.gameState === 'PAUSED' && (
-            <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-6">
-              <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-lg p-6 text-center space-y-5">
-                <div>
-                  <h2 className="font-display text-2xl font-bold text-white">Game Paused</h2>
-                  <p className="text-xs text-slate-400 mt-1">{hud.sectorName}</p>
+          {/* COMIC-STYLE STORY INTRO PREVIEW */}
+          {hud.gameState === 'STORY_INTRO' && (
+            <div
+              className="absolute inset-0 z-30 bg-slate-950 flex items-center justify-center p-4 sm:p-6 select-none"
+              style={{
+                backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
+                backgroundSize: '12px 12px',
+              }}
+            >
+              <div className="w-full h-full max-w-4xl flex flex-col sm:flex-row items-center gap-5 min-h-0">
+                {/* Left: Uncropped Comic Panel Frame */}
+                <div className="h-[58%] sm:h-full w-full sm:w-[54%] flex items-center justify-center min-h-0">
+                  <div className="relative max-h-full max-w-full bg-white p-1.5 border-[3px] border-slate-950 shadow-[7px_7px_0_#dc2626] flex items-center justify-center overflow-hidden">
+                    <img
+                      src={activeScene.image}
+                      alt={activeScene.headline}
+                      referrerPolicy="no-referrer"
+                      className="max-h-[260px] sm:max-h-[455px] w-auto object-contain block"
+                    />
+                  </div>
                 </div>
+
+                {/* Right: Comic Narration & Stepper Controls */}
+                <div className="flex-1 flex flex-col justify-between gap-3 h-auto sm:h-full sm:py-4 min-w-0">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-num text-xs font-bold text-red-400 tracking-wider">
+                        {activeScene.tag}
+                      </span>
+                      <span className="font-mono-num text-xs text-slate-400">
+                        {storyIndex + 1} / {STORY_SCENES.length}
+                      </span>
+                    </div>
+
+                    {/* Classic Yellow Comic Caption Box */}
+                    <div className="bg-amber-300 text-slate-950 border-[2.5px] border-slate-950 shadow-[5px_5px_0_#020617] p-4 space-y-2">
+                      <h2 className="font-display text-xl sm:text-2xl font-bold uppercase tracking-wide leading-tight">
+                        {activeScene.headline}
+                      </h2>
+                      <p className="text-xs sm:text-sm font-medium leading-relaxed text-slate-900">
+                        {activeScene.caption}
+                      </p>
+                    </div>
+
+                    {/* Panel Progress Dots */}
+                    <div className="flex items-center gap-2 pt-1">
+                      {STORY_SCENES.map((sc, idx) => (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setStoryIndex(idx)}
+                          aria-label={`View story panel ${idx + 1}`}
+                          className={`h-2.5 flex-1 border border-slate-950 transition-colors cursor-pointer ${
+                            idx === storyIndex
+                              ? 'bg-red-500'
+                              : idx < storyIndex
+                              ? 'bg-amber-300/80'
+                              : 'bg-slate-800 hover:bg-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Navigation Buttons */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setStoryIndex((prev) => Math.max(0, prev - 1))}
+                        disabled={storyIndex === 0}
+                        className="inline-flex items-center justify-center gap-1 px-3.5 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-700 rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Prev</span>
+                      </button>
+
+                      {storyIndex + 1 < STORY_SCENES.length ? (
+                        <button
+                          type="button"
+                          onClick={() => setStoryIndex((prev) => prev + 1)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-display font-bold tracking-wide uppercase bg-red-600 hover:bg-red-500 text-white border-2 border-white shadow-[3px_3px_0_#020617] rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Next Panel</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => engineRef.current?.startNewGame()}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-display font-bold tracking-wide uppercase bg-emerald-600 hover:bg-emerald-500 text-white border-2 border-white shadow-[3px_3px_0_#020617] rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Play className="w-4 h-4" />
+                          <span>Begin Sector 01</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => engineRef.current?.startNewGame()}
+                        className="inline-flex items-center justify-center gap-1 px-3.5 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <SkipForward className="w-3.5 h-3.5" />
+                        <span>Skip</span>
+                      </button>
+                    </div>
+
+                    <div className="text-[11px] font-mono-num text-slate-400">
+                      Press Space / Enter / Right Arrow for next panel · Esc to start immediately
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* PAUSE MENU OVERLAY */}
+          {hud.gameState === 'PAUSED' && (
+            <div className="absolute inset-0 z-40 bg-slate-950/82 backdrop-blur-xs flex items-center justify-center p-5">
+              <div className="w-full max-w-lg bg-slate-900 border-2 border-slate-700 rounded-lg p-5 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={GUI_PATHS.spiderLogo}
+                      alt="Spider Emblem"
+                      referrerPolicy="no-referrer"
+                      className="w-11 h-11 object-contain shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="font-display text-2xl font-bold text-white leading-tight">
+                        GAME PAUSED
+                      </h2>
+                      <p className="text-xs text-slate-400 truncate">{hud.sectorName}</p>
+                    </div>
+                  </div>
+                  <div className="text-right font-mono-num text-xs shrink-0">
+                    <div className="text-white font-bold">{hud.score.toLocaleString()} PTS</div>
+                    <div className="text-slate-400">TIME {formatTime(hud.sectorTime)}</div>
+                  </div>
+                </div>
+
+                {/* Sector Progress Summary */}
+                <div className="grid grid-cols-4 gap-2 bg-slate-950/90 border border-slate-800 rounded-md p-2.5 text-center font-mono-num text-xs">
+                  <div>
+                    <div className="text-[10px] text-slate-400">HP</div>
+                    <div className="font-bold text-emerald-400">
+                      {hud.hp}/{hud.maxHp}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">CORES</div>
+                    <div className="font-bold text-sky-300">
+                      {hud.coresCollected}/{hud.coresTotal}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">CHESTS</div>
+                    <div className="font-bold text-amber-300">
+                      {hud.chestsOpened}/{hud.chestsTotal}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">BOSS</div>
+                    <div className="font-bold text-rose-400">
+                      {hud.sectorBossDefeated ? 'CLEARED' : 'ACTIVE'}
+                    </div>
+                  </div>
+                </div>
+
                 {hud.artifacts.length > 0 && (
-                  <div className="text-left bg-slate-950 border border-slate-800 rounded-md p-3 space-y-1.5">
+                  <div className="text-left bg-slate-950 border border-slate-800 rounded-md p-3 space-y-1.5 max-h-28 overflow-y-auto">
                     <div className="text-xs font-mono-num text-cyan-300 font-semibold">
                       COLLECTED ARTIFACT CARDS ({hud.artifacts.length})
                     </div>
@@ -501,22 +744,50 @@ export default function App() {
                     ))}
                   </div>
                 )}
-                <div className="flex items-center justify-center gap-3">
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => engineRef.current?.togglePause()}
-                    className="px-5 py-2 text-sm font-semibold bg-red-600 hover:bg-red-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-red-600 hover:bg-red-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    Resume
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Resume</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.restartSector()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Restart Sector</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.startNewGame()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-md transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Restart</span>
+                    <span>New Game</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.toggleMute()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {hud.muted ? (
+                      <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5 text-sky-400" />
+                    )}
+                    <span>{hud.muted ? 'Unmute' : 'Mute'}</span>
+                  </button>
+                </div>
+
+                <div className="border-t border-slate-800 pt-2.5 text-[11px] text-slate-400 text-center">
+                  Press <strong className="text-slate-200">Esc</strong> or{' '}
+                  <strong className="text-slate-200">P</strong> to resume ·{' '}
+                  <strong className="text-slate-200">M</strong> to toggle music
                 </div>
               </div>
             </div>
@@ -575,57 +846,109 @@ export default function App() {
             </div>
           )}
 
-          {/* VICTORY OR GAME OVER OVERLAY */}
+          {/* VICTORY OR GAME OVER OVERLAY (uses end.jpg & GameOver.jpg with centered content) */}
           {(hud.gameState === 'GAME_OVER' || hud.gameState === 'VICTORY') && (
-            <div className="absolute inset-0 bg-slate-950/88 backdrop-blur-xs flex items-center justify-center p-6">
-              <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-lg p-6 text-center space-y-5">
-                <div>
-                  <p
-                    className={`text-xs font-semibold ${
-                      hud.gameState === 'VICTORY' ? 'text-emerald-400' : 'text-rose-400'
+            <div className="absolute inset-0 z-40 flex items-center justify-center p-6 overflow-hidden select-none">
+              <img
+                src={hud.gameState === 'VICTORY' ? GUI_PATHS.victoryBg : GUI_PATHS.gameOverBg}
+                alt={hud.gameState === 'VICTORY' ? 'Victory Ending' : 'Game Over'}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover object-center"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    hud.gameState === 'VICTORY'
+                      ? 'radial-gradient(circle at center, rgba(2,6,23,0.72) 0%, rgba(2,6,23,0.88) 100%)'
+                      : 'radial-gradient(circle at center, rgba(2,6,23,0.68) 0%, rgba(2,6,23,0.9) 100%)',
+                }}
+              />
+
+              {/* Strictly Centered Content Card */}
+              <div className="relative z-10 w-full max-w-md mx-auto bg-slate-950/92 border-[2.5px] border-white shadow-[6px_6px_0_#020617] rounded-md p-6 text-center space-y-5">
+                <div className="space-y-1">
+                  <span
+                    className={`inline-block px-2.5 py-0.5 text-[11px] font-mono-num font-bold uppercase tracking-wider border border-slate-950 ${
+                      hud.gameState === 'VICTORY'
+                        ? 'bg-emerald-400 text-slate-950'
+                        : 'bg-rose-500 text-white'
                     }`}
                   >
-                    {hud.gameState === 'VICTORY' ? 'All Bosses & Sectors Cleared' : 'Mission Failed'}
-                  </p>
-                  <h2 className="font-display text-3xl font-bold text-white mt-1">
-                    {hud.gameState === 'VICTORY' ? 'Citadel Secured' : 'Spider-Man Down'}
+                    {hud.gameState === 'VICTORY' ? 'All 5 Sectors Secured' : 'Mission Failed'}
+                  </span>
+                  <h2 className="font-display text-3xl font-bold uppercase tracking-wide text-white pt-1">
+                    {hud.gameState === 'VICTORY' ? 'Victory · Venom Defeated' : 'Spider-Man Down'}
                   </h2>
                   {hud.gameState === 'GAME_OVER' && hud.failReason && (
-                    <p className="text-xs text-slate-400 mt-1">{hud.failReason}</p>
+                    <p className="text-xs text-slate-300">{hud.failReason}</p>
+                  )}
+                  {hud.gameState === 'VICTORY' && (
+                    <p className="text-xs text-slate-300">
+                      St. Patrick&apos;s Bell Tower cleared. New York rests easy tonight.
+                    </p>
                   )}
                 </div>
 
                 <div className="grid grid-cols-4 gap-3 py-3 border-y border-slate-800 font-mono-num">
                   <div>
-                    <div className="text-xs text-slate-400">SCORE</div>
-                    <div className="text-lg font-bold text-white">{hud.score.toLocaleString()}</div>
+                    <div className="text-[10px] text-slate-400">SCORE</div>
+                    <div className="text-base sm:text-lg font-bold text-white">
+                      {hud.score.toLocaleString()}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">BOSSES</div>
-                    <div className="text-lg font-bold text-rose-400">
+                    <div className="text-[10px] text-slate-400">BOSSES</div>
+                    <div className="text-base sm:text-lg font-bold text-rose-400">
                       {hud.bossesDefeated}/{hud.sectorCount}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">ARTIFACTS</div>
-                    <div className="text-lg font-bold text-cyan-300">{hud.artifacts.length}</div>
+                    <div className="text-[10px] text-slate-400">CARDS</div>
+                    <div className="text-base sm:text-lg font-bold text-cyan-300">
+                      {hud.artifacts.length}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">TIME</div>
-                    <div className="text-lg font-bold text-amber-300">
+                    <div className="text-[10px] text-slate-400">TIME</div>
+                    <div className="text-base sm:text-lg font-bold text-amber-300">
                       {formatTime(hud.totalTime)}
                     </div>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.startNewGame()}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold bg-red-600 hover:bg-red-500 text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Play Again</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  {hud.gameState === 'GAME_OVER' && (
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.restartSector()}
+                      className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-display font-bold uppercase tracking-wide bg-red-600 hover:bg-red-500 text-white border-2 border-white shadow-[3px_3px_0_#020617] rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Retry Sector</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.startNewGame()}
+                    className={`inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-display font-bold uppercase tracking-wide rounded-sm transition-colors cursor-pointer whitespace-nowrap ${
+                      hud.gameState === 'VICTORY'
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-2 border-white shadow-[3px_3px_0_#020617]'
+                        : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-2 border-slate-600'
+                    }`}
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Play Again</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.returnToTitleMenu()}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-sm transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Home className="w-3.5 h-3.5" />
+                    <span>Menu</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -633,7 +956,6 @@ export default function App() {
       </main>
 
       {/* Compact Control Legend Strip */}
-      {hud.gameState !== 'TITLE_MENU' && (
       <footer className="w-full max-w-[1060px] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 text-xs text-slate-400 border border-slate-800/80 bg-slate-900/60 rounded-lg">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
@@ -668,32 +990,6 @@ export default function App() {
           SECTOR {hud.sectorIndex + 1}/{hud.sectorCount}
         </span>
       </footer>
-      )}
-
-      {splashVisible && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#08090d] px-8"
-          role="status"
-          aria-live="polite"
-        >
-          <div className="flex w-full max-w-[720px] flex-col items-center">
-            <img
-              src="/assets/aistudio/MadBrained.png"
-              alt="Mad Brained"
-              className="max-h-[45vh] w-full object-contain"
-            />
-            <p className="mt-2 font-mono-num text-[10px] tracking-[0.28em] text-slate-500">
-              Developed By Mohan Yadav
-            </p>
-            <div className="mt-8 h-px w-32 overflow-hidden bg-slate-700">
-              <div className="h-full w-1/2 animate-[splash-progress_1.2s_ease-in-out_infinite] bg-red-500" />
-            </div>
-            <p className="mt-3 font-mono-num text-[10px] tracking-[0.28em] text-slate-500">
-              PRESENTS
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

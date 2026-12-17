@@ -363,6 +363,22 @@ export interface SectorConfig {
 
 export type UpgradeId = 'MAX_HP' | 'MAX_WEB' | 'FAST_RECHARGE' | 'STEALTH_DMG';
 
+export type DialogueSpeaker = 'SPIDER-MAN' | 'VENOM' | 'NARRATOR';
+
+export interface DialogueLine {
+  speaker: DialogueSpeaker;
+  text: string;
+  tone?: 'normal' | 'sharp' | 'internal';
+}
+
+export interface DialogueSnapshot {
+  id: string;
+  title: string;
+  subtitle: string;
+  lines: DialogueLine[];
+  index: number;
+}
+
 export interface HudSnapshot {
   gameState: GameState;
   sectorIndex: number;
@@ -393,6 +409,7 @@ export interface HudSnapshot {
     webbed: boolean;
     transforming?: boolean;
   } | null;
+  dialogue: DialogueSnapshot | null;
   sectorBossDefeated: boolean;
   score: number;
   combo: number;

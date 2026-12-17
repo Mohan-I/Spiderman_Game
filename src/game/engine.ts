@@ -14,6 +14,8 @@ import {
   BreakableCrate,
   ChestEntity,
   Collectible,
+  DialogueLine,
+  DialogueSnapshot,
   DroneEntity,
   EnemyEntity,
   EnemyProjectile,
@@ -47,6 +49,37 @@ const JUMP_SPEED = 515;
 const WALL_SLIDE_SPEED = 85;
 const WALL_CLIMB_SPEED = 145;
 const SWING_RANGE = 275;
+
+const VENOM_FACEOFF_LINES: DialogueLine[] = [
+  {
+    speaker: 'VENOM',
+    text: 'Peter... still wearing the little red pajamas? I expected more from Queens.',
+    tone: 'sharp',
+  },
+  {
+    speaker: 'SPIDER-MAN',
+    text: 'And I expected you to find a hobby that doesn\u2019t involve ruining rooftops, Eddie.',
+  },
+  {
+    speaker: 'VENOM',
+    text: 'We are not Eddie. We are the shadow this city earned when you looked away.',
+    tone: 'internal',
+  },
+  {
+    speaker: 'SPIDER-MAN',
+    text: 'Funny. I was about to say the same thing about you, except with worse manners.',
+    tone: 'sharp',
+  },
+  {
+    speaker: 'VENOM',
+    text: 'The bells won\u2019t save you. The symbiote remembers every frequency.',
+  },
+  {
+    speaker: 'SPIDER-MAN',
+    text: 'Then let\u2019s give it one to remember: webs, bells, and a very personal beatdown.',
+    tone: 'sharp',
+  },
+];
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -150,6 +183,8 @@ export class SpiderGameEngine {
   private enemies: EnemyEntity[] = [];
   private drones: DroneEntity[] = [];
   private boss!: BossEntity;
+  private faceoffDialogue: DialogueSnapshot | null = null;
+  private faceoffSeen = false;
   private collectibles: Collectible[] = [];
   private chests: ChestEntity[] = [];
   private benches: BenchSpot[] = [];
@@ -466,6 +501,8 @@ export class SpiderGameEngine {
     this.enemyProjectiles = [];
     this.particles = [];
     this.floatingTexts = [];
+    this.faceoffDialogue = null;
+    this.faceoffSeen = false;
     this.sectorTime = 0;
     this.spiderSenseTimer = 0;
     this.spiderSenseCooldown = 0;
@@ -535,8 +572,14 @@ export class SpiderGameEngine {
     }
     this.keys.add(code);
 
-    if (code === 'Escape' || code === 'KeyP') {
-      if (this.gameState === 'PLAYING' || this.gameState === 'PAUSED') {
+    if (code === 'Escape') {
+      if (this.faceoffDialogue) {
+        this.advanceDialogue();
+      } else if (this.gameState === 'PLAYING' || this.gameState === 'PAUSED') {
+        this.togglePause();
+      }
+    } else if (code === 'KeyP') {
+      if (!this.faceoffDialogue && (this.gameState === 'PLAYING' || this.gameState === 'PAUSED')) {
         this.togglePause();
       }
     } else if (code === 'KeyM') {
@@ -600,6 +643,22 @@ export class SpiderGameEngine {
     }
 
     if (this.gameState !== 'PLAYING') {
+      this.justPressed.clear();
+      return;
+    }
+
+    if (this.faceoffDialogue) {
+      if (
+        this.isJustPressed(
+          'Space',
+          'Enter',
+          'KeyE',
+          'KeyZ',
+          'MouseLeft'
+        )
+      ) {
+        this.advanceDialogue();
+      }
       this.justPressed.clear();
       return;
     }
@@ -2055,7 +2114,7 @@ export class SpiderGameEngine {
       sound.venomTransform();
       this.triggerShake(7, 0.55);
       this.spawnBurst(b.x + b.w / 2, b.y + b.h / 2, '#a855f7', 22);
-      this.addFloatingText(b.x + b.w / 2, b.y - 26, 'EDDIE BROCK: WE ARE VENOM!', '#f43f5e');
+      if (!this.faceoffSeen) this.startFaceoffDialogue();
     } else {
       sound.bossWake();
       this.triggerShake(5, 0.22);
@@ -2066,6 +2125,43 @@ export class SpiderGameEngine {
         '#f43f5e'
       );
     }
+    this.emitHud();
+  }
+
+  private startFaceoffDialogue() {
+    if (this.faceoffDialogue || this.faceoffSeen) return;
+    this.faceoffDialogue = {
+      id: 'venom-faceoff',
+      title: 'BELL TOWER STANDOFF',
+      subtitle: 'Spider-Man and Venom come face to face',
+      lines: VENOM_FACEOFF_LINES,
+      index: 0,
+    };
+    this.justPressed.clear();
+    this.emitHud();
+  }
+
+  public advanceDialogue() {
+    if (!this.faceoffDialogue || this.gameState !== 'PLAYING') return;
+    const lastIndex = this.faceoffDialogue.lines.length - 1;
+    if (this.faceoffDialogue.index < lastIndex) {
+      this.faceoffDialogue = {
+        ...this.faceoffDialogue,
+        index: this.faceoffDialogue.index + 1,
+      };
+    } else {
+      this.faceoffDialogue = null;
+      this.faceoffSeen = true;
+      sound.bossWake();
+      this.triggerShake(4, 0.2);
+      this.addFloatingText(
+        this.boss.x + this.boss.w / 2,
+        this.boss.y - 26,
+        'VENOM: WE ARE LEGION!',
+        '#f43f5e'
+      );
+    }
+    this.justPressed.clear();
     this.emitHud();
   }
 
@@ -3066,6 +3162,9 @@ export class SpiderGameEngine {
               transforming: this.boss.anim === 'TRANSFORM',
             }
           : null,
+      dialogue: this.faceoffDialogue
+        ? { ...this.faceoffDialogue, lines: [...this.faceoffDialogue.lines] }
+        : null,
       sectorBossDefeated: bossDone,
       score: this.score,
       combo: this.combo,

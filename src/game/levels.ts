@@ -146,6 +146,7 @@ function buildSector1(): SectorConfig {
   // Mid courtyard (Low route)
   b.addGrassBlock(18, 34, 18, 21);
   b.addBrickBlock(23, 27, 14, 17);
+  b.addPlatform(18, 21, 12, 'brick', true); // extra step-up route to mid rooftops
 
   // Street Canyon Gap (cols 35..43)
   b.addPlatform(36, 41, 19, 'brick', true);
@@ -155,6 +156,7 @@ function buildSector1(): SectorConfig {
   b.addGrassBlock(44, 60, 17, 21);
   b.addPlatform(46, 56, 10, 'brick', true);
   b.addBrickBlock(57, 60, 13, 16);
+  b.addPlatform(61, 63, 14, 'brick', true); // bridge into promenade for smoother flow
 
   // Expanded Overpass Promenade (cols 62..74)
   b.addGrassBlock(62, 74, 17, 21);
@@ -173,8 +175,9 @@ function buildSector1(): SectorConfig {
     { id: 's1-a3', x: 35 * TS, y: 6.5 * TS, label: 'Overpass Gantry' },
     { id: 's1-a4', x: 42 * TS, y: 6.5 * TS, label: 'East Signpost' },
     { id: 's1-a5', x: 52 * TS, y: 5 * TS, label: 'Billboard Truss' },
-    { id: 's1-a6', x: 67.5 * TS, y: 5 * TS, label: 'Promenade Truss' },
-    { id: 's1-a7', x: 86 * TS, y: 4.5 * TS, label: 'Arena Overhead Beam' },
+    { id: 's1-a6', x: 61 * TS, y: 7.5 * TS, label: 'Midway Cable' },
+    { id: 's1-a7', x: 67.5 * TS, y: 5 * TS, label: 'Promenade Truss' },
+    { id: 's1-a8', x: 86 * TS, y: 4.5 * TS, label: 'Arena Overhead Beam' },
   ];
 
   // Every bench verified cleanly grounded on solid ground with no wall overlap
@@ -231,9 +234,11 @@ function buildSector1(): SectorConfig {
     { id: 's1-mn1', x: 19 * TS, y: 7.8 * TS, kind: 'MONEY', collected: false, bobOffset: 0.4 },
     { id: 's1-mn2', x: 22.5 * TS, y: 7.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.1 },
     { id: 's1-mn3', x: 69 * TS, y: 15.8 * TS, kind: 'MONEY', collected: false, bobOffset: 2.3 },
+    { id: 's1-mn4', x: 62 * TS, y: 12.8 * TS, kind: 'MONEY', collected: false, bobOffset: 1.7 },
     // Tactical Pickups
     { id: 's1-w1', x: 27 * TS, y: 7.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 0.5 },
     { id: 's1-w2', x: 73 * TS, y: 15.8 * TS, kind: 'WEB_CANISTER', collected: false, bobOffset: 1.9 },
+    { id: 's1-m1', x: 20 * TS, y: 10.8 * TS, kind: 'MED_KIT', collected: false, bobOffset: 2.6 },
   ];
 
   const enemies: SectorConfig['enemies'] = [
@@ -415,6 +420,7 @@ function buildSector2(): SectorConfig {
   // Neon Abyss Gap & Elevated Gang Plaza (cols 50..69)
   b.addPlatform(51, 55, 17, 'industrial', true);
   b.addPlatform(52, 55, 9, 'brick', true);
+  b.addPlatform(56, 58, 15, 'industrial', true); // recovery ledge before plaza
   b.addBrickBlock(57, 69, 19, 23);
   b.addPlatform(59, 67, 12, 'industrial', true);
 

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   ARTIFACT_CATALOG,
+  DIALOGUE_PATHS,
   GUI_PATHS,
   loadAllGameAssets,
   SPIDERMAN_FRAMES,
@@ -42,6 +43,7 @@ const INITIAL_HUD: HudSnapshot = {
   chestsTotal: 3,
   bossesDefeated: 0,
   activeBoss: null,
+  dialogue: null,
   sectorBossDefeated: false,
   score: 0,
   combo: 0,
@@ -77,6 +79,9 @@ export default function App() {
       GUI_PATHS.menuBg,
       GUI_PATHS.gameOverBg,
       GUI_PATHS.victoryBg,
+      DIALOGUE_PATHS.spiderMan,
+      DIALOGUE_PATHS.venom,
+      DIALOGUE_PATHS.reference,
       ...STORY_SCENES.map((s) => s.image),
     ];
     for (const url of preloadUrls) {
@@ -148,6 +153,14 @@ export default function App() {
   };
 
   const activeScene = STORY_SCENES[storyIndex] ?? STORY_SCENES[0];
+  const activeDialogue = hud.dialogue;
+  const activeDialogueLine = activeDialogue?.lines[activeDialogue.index] ?? null;
+  const dialogueSpeakerAccent =
+    activeDialogueLine?.speaker === 'VENOM'
+      ? 'bg-purple-600'
+      : activeDialogueLine?.speaker === 'SPIDER-MAN'
+      ? 'bg-rose-600'
+      : 'bg-amber-500 text-slate-950';
 
   const upgradeChoices: {
     id: UpgradeId;
@@ -186,11 +199,11 @@ export default function App() {
     .slice(0, 3);
 
   return (
-    <div className="h-screen w-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-between px-4 py-3 overflow-hidden">
+    <div className="game-shell w-full bg-slate-950 text-slate-100 flex flex-col items-center justify-start gap-2 sm:gap-3 overflow-x-hidden">
       {/* Slim Top HUD Bar */}
-      <header className="w-full max-w-[1060px] flex items-center justify-between gap-4 px-3.5 py-2 bg-slate-900/95 border border-slate-800 rounded-lg shadow-lg">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-md bg-slate-950 border border-slate-700/80 overflow-hidden shrink-0 flex items-center justify-center">
+      <header className="w-full max-w-[1100px] flex items-center justify-between gap-2 sm:gap-4 px-2.5 sm:px-3.5 py-2 bg-slate-900/95 border border-slate-800 rounded-lg shadow-lg">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-slate-950 border border-slate-700/80 overflow-hidden shrink-0 flex items-center justify-center">
             <canvas
               ref={hudAvatarCanvasRef}
               width={SPIDERMAN_FRAMES.portrait.w}
@@ -199,40 +212,45 @@ export default function App() {
             />
           </div>
           <div className="min-w-0">
-            <div className="font-display text-base font-bold tracking-wide text-white leading-tight whitespace-nowrap">
+            <div className="font-display text-sm sm:text-base font-bold tracking-wide text-white leading-tight whitespace-nowrap">
               ROOFTOP RECON
             </div>
-            <div className="hidden lg:block text-[11px] text-slate-400 truncate font-mono-num">
-              {hud.sectorName} · {formatTime(hud.sectorTime)}
+            <div className="hidden md:block text-[11px] text-slate-400 truncate font-mono-num">
+              {hud.sectorName} • {formatTime(hud.sectorTime)}
             </div>
           </div>
         </div>
 
         {/* Mission Counters (HP & Web are displayed in the comic stage HUD) */}
-        <div className="hidden sm:flex items-center gap-3 text-xs text-slate-300 font-mono-num">
+        <div className="hidden md:flex items-center gap-3 text-xs text-slate-300 font-mono-num">
           <span className={hud.exitUnlocked ? 'text-emerald-400 font-semibold' : 'text-sky-300'}>
             CORES {hud.coresCollected}/{hud.coresTotal}
           </span>
           <span className="text-slate-600">/</span>
-          <span className="text-cyan-300">
-            CARDS {hud.artifacts.length}
-          </span>
+          <span className="text-cyan-300">CARDS {hud.artifacts.length}</span>
           <span className="text-slate-600">/</span>
           <span className="text-amber-300">
             CHESTS {hud.chestsOpened}/{hud.chestsTotal}
           </span>
           <span className="text-slate-600">/</span>
-          <span className="text-white font-bold">
-            {hud.score.toLocaleString()} PTS
+          <span className="text-white font-bold">{hud.score.toLocaleString()} PTS</span>
+        </div>
+
+        {/* Compact mobile status */}
+        <div className="flex md:hidden items-center gap-2 text-[10px] font-mono-num text-slate-300 min-w-0">
+          <span className={hud.exitUnlocked ? 'text-emerald-400' : 'text-sky-300'}>
+            C {hud.coresCollected}/{hud.coresTotal}
           </span>
+          <span className="text-amber-300">CH {hud.chestsOpened}/{hud.chestsTotal}</span>
+          <span className="text-white font-bold truncate">{hud.score.toLocaleString()}</span>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => engineRef.current?.toggleMute()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             aria-label={hud.muted ? 'Unmute audio' : 'Mute audio'}
           >
             {hud.muted ? (
@@ -240,14 +258,14 @@ export default function App() {
             ) : (
               <Volume2 className="w-3.5 h-3.5 text-sky-400" />
             )}
-            <span>{hud.muted ? 'Muted' : 'Audio'}</span>
+            <span className="hidden sm:inline">{hud.muted ? 'Muted' : 'Audio'}</span>
           </button>
         </div>
       </header>
 
       {/* Main 16:9 Canvas Stage */}
-      <main className="relative flex-1 w-full max-w-[1060px] my-2 flex items-center justify-center min-h-0">
-        <div className="relative w-full h-full max-h-full aspect-video bg-slate-900 border border-slate-800 rounded-lg overflow-hidden shadow-2xl flex items-center justify-center">
+      <main className="relative flex-1 w-full max-w-[1100px] flex items-center justify-center min-h-0">
+        <div className="relative w-full max-w-full aspect-video max-h-[calc(100dvh-8.5rem)] sm:max-h-[calc(100dvh-9.5rem)] bg-slate-900 border border-slate-700/80 rounded-lg overflow-hidden shadow-2xl flex items-center justify-center">
           <canvas
             ref={canvasRef}
             width={VIEW_W}
@@ -257,7 +275,7 @@ export default function App() {
 
           {/* Comic-Style Top-Left HP, Web Strand & Speech-Bubble Pause HUD */}
           {(hud.gameState === 'PLAYING' || hud.gameState === 'PAUSED') && (
-            <div className="absolute top-3 left-3 z-20 flex items-start select-none">
+            <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 flex items-start select-none origin-top-left scale-[0.72] xs:scale-[0.82] sm:scale-90 md:scale-100">
               {/* Comic Speech-Bubble Pause Button */}
               <button
                 type="button"
@@ -397,7 +415,7 @@ export default function App() {
 
           {/* Active Boss Encounter Health Bar */}
           {hud.gameState === 'PLAYING' && hud.activeBoss && (
-            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 w-64 sm:w-72 px-3 py-1.5 bg-slate-950/90 border border-rose-900/80 rounded-md">
+            <div className="pointer-events-none absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 w-[min(18rem,calc(100%-1.5rem))] sm:w-72 px-2.5 sm:px-3 py-1.5 bg-slate-950/90 border border-rose-900/80 rounded-md">
               <div className="flex items-baseline justify-between gap-3 mb-1">
                 <div className="flex items-baseline gap-2 min-w-0">
                   <span className="font-display text-sm font-bold tracking-wide text-rose-400">
@@ -442,9 +460,128 @@ export default function App() {
             </div>
           )}
 
+          {/* VENOM FACE-OFF DIALOGUE - centered caption with corner bust portraits */}
+          {activeDialogue && activeDialogueLine && (
+            <div className="absolute inset-0 z-50 overflow-hidden select-none">
+              <img
+                src={DIALOGUE_PATHS.reference}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 h-full w-full object-cover opacity-[0.14] grayscale contrast-125"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-slate-950/40 via-slate-950/70 to-slate-950/90" />
+
+              {/* Spider-Man bust - bottom-left corner */}
+              <div
+                className={`pointer-events-none absolute bottom-0 left-0 z-10 h-[34%] sm:h-[44%] md:h-[52%] w-[30%] sm:w-[25%] md:w-[23%] max-w-[280px] transition-all duration-200 ${
+                  activeDialogueLine.speaker === 'SPIDER-MAN'
+                    ? 'brightness-100 drop-shadow-[0_0_18px_rgba(244,63,94,0.55)]'
+                    : 'brightness-[0.65]'
+                }`}
+              >
+                <div className="relative h-full w-full overflow-hidden rounded-tr-2xl border-2 border-b-0 border-l-0 border-rose-500 bg-slate-900 shadow-[6px_-6px_0_#020617]">
+                  <img
+                    src={DIALOGUE_PATHS.spiderMan}
+                    alt="Spider-Man"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover object-top"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 border-t-2 border-slate-950 bg-slate-950/92 px-1 py-1 text-center">
+                    <span className="font-display text-[10px] sm:text-sm md:text-base font-bold tracking-widest text-rose-300">
+                      SPIDER-MAN
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Venom bust - bottom-right corner */}
+              <div
+                className={`pointer-events-none absolute bottom-0 right-0 z-10 h-[34%] sm:h-[44%] md:h-[52%] w-[30%] sm:w-[25%] md:w-[23%] max-w-[280px] transition-all duration-200 ${
+                  activeDialogueLine.speaker === 'VENOM'
+                    ? 'brightness-100 drop-shadow-[0_0_18px_rgba(168,85,247,0.55)]'
+                    : 'brightness-[0.65]'
+                }`}
+              >
+                <div className="relative h-full w-full overflow-hidden rounded-tl-2xl border-2 border-b-0 border-r-0 border-purple-500 bg-slate-900 shadow-[-6px_-6px_0_#020617]">
+                  <img
+                    src={DIALOGUE_PATHS.venom}
+                    alt="Venom"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover object-top"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 border-t-2 border-slate-950 bg-slate-950/92 px-1 py-1 text-center">
+                    <span className="font-display text-[10px] sm:text-sm md:text-base font-bold tracking-widest text-purple-300">
+                      VENOM
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Centered dialogue caption */}
+              <div className="absolute left-1/2 top-[46%] z-30 w-[min(32rem,calc(100%_-_1rem))] -translate-x-1/2 -translate-y-1/2">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="px-2 py-0.5 bg-rose-600 text-white font-display text-[10px] sm:text-xs font-bold tracking-wider uppercase border border-slate-950 shadow-[2px_2px_0_#020617]">
+                    {activeDialogue.title}
+                  </span>
+                  <span className="font-mono-num text-[10px] sm:text-xs text-slate-300">
+                    {activeDialogue.index + 1} / {activeDialogue.lines.length}
+                  </span>
+                </div>
+
+                <div className="relative bg-amber-300 text-slate-950 border-[3px] border-slate-950 shadow-[6px_6px_0_#020617] rounded-sm px-4 pb-3 pt-5 sm:px-6 sm:pb-4 sm:pt-6">
+                  <div className={`absolute -top-4 left-4 px-3 py-1 border-2 border-slate-950 font-display text-[11px] sm:text-sm font-bold tracking-wider uppercase text-white shadow-[2px_2px_0_#020617] ${dialogueSpeakerAccent}`}>
+                    {activeDialogueLine.speaker}
+                  </div>
+                  <p
+                    className={`text-sm sm:text-base md:text-lg font-semibold leading-snug ${
+                      activeDialogueLine.tone === 'internal' ? 'italic' : ''
+                    }`}
+                  >
+                    {activeDialogueLine.text}
+                  </p>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5">
+                    {activeDialogue.lines.map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-2 w-5 sm:w-7 rounded-full border border-slate-950 transition-colors ${
+                          idx === activeDialogue.index
+                            ? 'bg-rose-500'
+                            : idx < activeDialogue.index
+                            ? 'bg-amber-300'
+                            : 'bg-slate-700'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.advanceDialogue()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-display font-bold uppercase tracking-wide bg-rose-600 hover:bg-rose-500 text-white border-2 border-white shadow-[3px_3px_0_#020617] rounded-sm transition-transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>
+                      {activeDialogue.index === activeDialogue.lines.length - 1
+                        ? 'Finish Standoff'
+                        : 'Continue'}
+                    </span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <p className="text-center text-[10px] sm:text-[11px] font-mono-num text-slate-400 mt-2">
+                  Space / Enter / E / Z / Click to continue • Esc to skip
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Bottom-Left Combo Image Display (appears once Spider-Man reaches combo x3+) */}
           {hud.gameState === 'PLAYING' && hud.combo >= 3 && (
-            <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2 select-none">
+            <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3 flex items-end gap-2 select-none origin-bottom-left scale-90 sm:scale-100">
               <div className="relative flex flex-col items-center">
                 <img
                   src={GUI_PATHS.comboBadge}
@@ -461,14 +598,14 @@ export default function App() {
 
           {/* Dynamic Contextual Prompt Strip (bottom center of stage, non-blocking) */}
           {hud.gameState === 'PLAYING' && hud.activePrompt && (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-slate-950/90 border border-slate-700 rounded-md text-xs font-medium text-sky-200 whitespace-nowrap">
+            <div className="pointer-events-none absolute bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-3 sm:px-4 py-1.5 bg-slate-950/90 border border-slate-700 rounded-md text-[10px] sm:text-xs font-medium text-sky-200 text-center">
               {hud.activePrompt}
             </div>
           )}
 
           {/* Spider-Sense & Combo Status Readout */}
           {hud.gameState === 'PLAYING' && (hud.combo > 1 || hud.spiderSenseCooldown > 0) && (
-            <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-3 px-3 py-1.5 bg-slate-950/85 border border-slate-800 rounded-md text-xs font-mono-num">
+            <div className="pointer-events-none absolute top-2 right-2 sm:top-3 sm:right-3 flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 bg-slate-950/85 border border-slate-800 rounded-md text-[10px] sm:text-xs font-mono-num">
               {hud.combo > 1 && <span className="text-amber-300 font-bold">{hud.combo}x COMBO</span>}
               {hud.spiderSenseActive ? (
                 <span className="text-sky-300 font-semibold">SENSE ACTIVE</span>
@@ -480,7 +617,7 @@ export default function App() {
 
           {/* STYLISH COMIC TITLE MENU (uses background.png) */}
           {hud.gameState === 'TITLE_MENU' && (
-            <div className="absolute inset-0 z-30 overflow-hidden select-none">
+            <div className="absolute inset-0 z-30 overflow-y-auto overflow-x-hidden select-none">
               <img
                 src={GUI_PATHS.menuBg}
                 alt="Spider-Man vs Venom"
@@ -513,8 +650,8 @@ export default function App() {
               </div>
 
               {/* Lower-Centered Comic Action Dock */}
-              <div className="relative z-10 h-full flex flex-col items-center justify-end pb-5 px-6">
-                <div className="w-full max-w-xl bg-slate-950/92 border-[2.5px] border-white shadow-[6px_6px_0_#dc2626] rounded-md px-5 py-4 text-center space-y-3">
+              <div className="relative z-10 min-h-full flex flex-col items-center justify-end p-3 sm:pb-5 sm:px-6">
+                <div className="w-full max-w-xl bg-slate-950/92 border-[2.5px] border-white shadow-[4px_4px_0_#dc2626] sm:shadow-[6px_6px_0_#dc2626] rounded-md px-4 sm:px-5 py-3 sm:py-4 text-center space-y-2.5 sm:space-y-3">
                   <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
                     <span className="px-2 py-0.5 bg-amber-300 text-slate-950 font-display font-bold tracking-wider uppercase border border-slate-950">
                       ISSUE #01 · ROOFTOP RECON
@@ -563,15 +700,15 @@ export default function App() {
           {/* COMIC-STYLE STORY INTRO PREVIEW */}
           {hud.gameState === 'STORY_INTRO' && (
             <div
-              className="absolute inset-0 z-30 bg-slate-950 flex items-center justify-center p-4 sm:p-6 select-none"
+              className="absolute inset-0 z-30 bg-slate-950 flex items-center justify-center p-2 sm:p-6 select-none overflow-y-auto"
               style={{
                 backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
                 backgroundSize: '12px 12px',
               }}
             >
-              <div className="w-full h-full max-w-4xl flex flex-col sm:flex-row items-center gap-5 min-h-0">
+              <div className="w-full h-full max-w-4xl flex flex-col sm:flex-row items-center gap-3 sm:gap-5 min-h-0 my-auto">
                 {/* Left: Uncropped Comic Panel Frame */}
-                <div className="h-[58%] sm:h-full w-full sm:w-[54%] flex items-center justify-center min-h-0">
+                <div className="h-[48%] sm:h-full w-full sm:w-[54%] flex items-center justify-center min-h-0">
                   <div className="relative max-h-full max-w-full bg-white p-1.5 border-[3px] border-slate-950 shadow-[7px_7px_0_#dc2626] flex items-center justify-center overflow-hidden">
                     <img
                       src={activeScene.image}
@@ -678,8 +815,8 @@ export default function App() {
 
           {/* PAUSE MENU OVERLAY */}
           {hud.gameState === 'PAUSED' && (
-            <div className="absolute inset-0 z-40 bg-slate-950/82 backdrop-blur-xs flex items-center justify-center p-5">
-              <div className="w-full max-w-lg bg-slate-900 border-2 border-slate-700 rounded-lg p-5 shadow-2xl space-y-4">
+            <div className="absolute inset-0 z-40 bg-slate-950/82 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+              <div className="w-full max-w-lg bg-slate-900 border-2 border-slate-700 rounded-lg p-4 sm:p-5 shadow-2xl space-y-4 my-auto">
                 <div className="flex items-center justify-between gap-4 border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
@@ -702,7 +839,7 @@ export default function App() {
                 </div>
 
                 {/* Sector Progress Summary */}
-                <div className="grid grid-cols-4 gap-2 bg-slate-950/90 border border-slate-800 rounded-md p-2.5 text-center font-mono-num text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-950/90 border border-slate-800 rounded-md p-2.5 text-center font-mono-num text-xs">
                   <div>
                     <div className="text-[10px] text-slate-400">HP</div>
                     <div className="font-bold text-emerald-400">
@@ -795,8 +932,8 @@ export default function App() {
 
           {/* SECTOR CLEAR / STRATEGIC UPGRADE OVERLAY */}
           {hud.gameState === 'SECTOR_CLEAR' && (
-            <div className="absolute inset-0 bg-slate-950/88 backdrop-blur-xs flex items-center justify-center p-6">
-              <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-5">
+            <div className="absolute inset-0 bg-slate-950/88 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+              <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-lg p-4 sm:p-6 space-y-4 sm:space-y-5 my-auto">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-800 pb-4">
                   <div>
                     <p className="text-xs font-medium text-emerald-400">Sector &amp; Boss Cleared</p>
@@ -804,7 +941,7 @@ export default function App() {
                       {hud.sectorName} Cleared
                     </h2>
                   </div>
-                  <div className="flex items-center gap-3 text-xs font-mono-num text-slate-300">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-num text-slate-300">
                     <span>TIME {formatTime(hud.sectorTime)}</span>
                     <span>·</span>
                     <span>
@@ -848,7 +985,7 @@ export default function App() {
 
           {/* VICTORY OR GAME OVER OVERLAY (uses end.jpg & GameOver.jpg with centered content) */}
           {(hud.gameState === 'GAME_OVER' || hud.gameState === 'VICTORY') && (
-            <div className="absolute inset-0 z-40 flex items-center justify-center p-6 overflow-hidden select-none">
+            <div className="absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-6 overflow-y-auto select-none">
               <img
                 src={hud.gameState === 'VICTORY' ? GUI_PATHS.victoryBg : GUI_PATHS.gameOverBg}
                 alt={hud.gameState === 'VICTORY' ? 'Victory Ending' : 'Game Over'}
@@ -866,7 +1003,7 @@ export default function App() {
               />
 
               {/* Strictly Centered Content Card */}
-              <div className="relative z-10 w-full max-w-md mx-auto bg-slate-950/92 border-[2.5px] border-white shadow-[6px_6px_0_#020617] rounded-md p-6 text-center space-y-5">
+              <div className="relative z-10 w-full max-w-md mx-auto bg-slate-950/92 border-[2.5px] border-white shadow-[4px_4px_0_#dc2626] sm:shadow-[6px_6px_0_#020617] rounded-md p-4 sm:p-6 text-center space-y-4 sm:space-y-5 my-auto">
                 <div className="space-y-1">
                   <span
                     className={`inline-block px-2.5 py-0.5 text-[11px] font-mono-num font-bold uppercase tracking-wider border border-slate-950 ${
@@ -877,8 +1014,8 @@ export default function App() {
                   >
                     {hud.gameState === 'VICTORY' ? 'All 5 Sectors Secured' : 'Mission Failed'}
                   </span>
-                  <h2 className="font-display text-3xl font-bold uppercase tracking-wide text-white pt-1">
-                    {hud.gameState === 'VICTORY' ? 'Victory · Venom Defeated' : 'Spider-Man Down'}
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wide text-white pt-1">
+                    {hud.gameState === 'VICTORY' ? 'Victory • Venom Defeated' : 'Spider-Man Down'}
                   </h2>
                   {hud.gameState === 'GAME_OVER' && hud.failReason && (
                     <p className="text-xs text-slate-300">{hud.failReason}</p>
@@ -956,38 +1093,24 @@ export default function App() {
       </main>
 
       {/* Compact Control Legend Strip */}
-      <footer className="w-full max-w-[1060px] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 text-xs text-slate-400 border border-slate-800/80 bg-slate-900/60 rounded-lg">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>
-            <strong className="text-slate-200">A/D · Arrows</strong> Move
-          </span>
-          <span className="text-slate-700">·</span>
-          <span>
-            <strong className="text-slate-200">Space / W</strong> Jump &amp; Wall-Climb
-          </span>
-          <span className="text-slate-700">·</span>
-          <span>
-            <strong className="text-slate-200">Hold E / Shift</strong> Web-Swing
-          </span>
-          <span className="text-slate-700">·</span>
-          <span>
-            <strong className="text-slate-200">Z / Click</strong> Attack
-          </span>
-          <span className="text-slate-700">·</span>
-          <span>
-            <strong className="text-slate-200">X / Right-Click</strong> Web-Bind
-          </span>
-          <span className="text-slate-700">·</span>
-          <span>
-            <strong className="text-slate-200">S / F</strong> Open Chest · Bench · Fountain
-          </span>
-          <span className="text-slate-700">·</span>
-          <span>
-            <strong className="text-slate-200">Q</strong> Spider-Sense
-          </span>
+      <footer className="w-full max-w-[1100px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2.5 sm:px-4 py-1.5 text-[10px] sm:text-xs text-slate-400 border border-slate-800/80 bg-slate-900/60 rounded-lg">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span><strong className="text-slate-200">A/D / Arrows</strong> Move</span>
+          <span className="text-slate-700 hidden sm:inline">•</span>
+          <span><strong className="text-slate-200">Space/W</strong> Jump</span>
+          <span className="text-slate-700 hidden sm:inline">•</span>
+          <span><strong className="text-slate-200">E/Shift</strong> Swing</span>
+          <span className="text-slate-700 hidden sm:inline">•</span>
+          <span><strong className="text-slate-200">Z</strong> Attack</span>
+          <span className="text-slate-700 hidden sm:inline">•</span>
+          <span><strong className="text-slate-200">X</strong> Web</span>
+          <span className="text-slate-700 hidden sm:inline">•</span>
+          <span><strong className="text-slate-200">S/F</strong> Interact</span>
+          <span className="text-slate-700 hidden sm:inline">•</span>
+          <span><strong className="text-slate-200">Q</strong> Sense</span>
         </div>
-        <span className="font-mono-num text-slate-500">
-          SECTOR {hud.sectorIndex + 1}/{hud.sectorCount}
+        <span className="font-mono-num text-slate-500 whitespace-nowrap">
+          SECTOR {hud.sectorIndex + 1}/{hud.sectorCount} • {hud.sectorName}
         </span>
       </footer>
     </div>

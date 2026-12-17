@@ -164,6 +164,14 @@ export const GUI_PATHS = {
   webOverlay: '/assets/aistudio/spiderman-web-svgrepo-com_5aa4ef27.png',
 } as const;
 
+// Supplied face-off art: red/blue hero portrait, purple symbiote portrait,
+// and the third image kept as the layout/composition reference.
+export const DIALOGUE_PATHS = {
+  spiderMan: '/assets/dialogue/spiderman-faceoff.webp',
+  venom: '/assets/dialogue/venom-faceoff.webp',
+  reference: '/assets/dialogue/faceoff-reference.png',
+} as const;
+
 export const COMPUTER_PATHS = {
   deskPc: '/assets/aistudio/original-769f481c53b711fdcc153b7a8fce595b_fa3403ca.png',
   crt1: '/assets/aistudio/1_362f8558.png',

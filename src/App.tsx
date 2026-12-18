@@ -213,9 +213,9 @@ export default function App() {
           </div>
           <div className="min-w-0">
             <div className="font-display text-sm sm:text-base font-bold tracking-wide text-white leading-tight whitespace-nowrap">
-              ROOFTOP RECON
+              SPIDERMAN : ROOFTOP RECON
             </div>
-            <div className="hidden md:block text-[11px] text-slate-400 truncate font-mono-num">
+            <div className="hidden md:block text-[10px] text-slate-400 truncate font-mono-num">
               {hud.sectorName} • {formatTime(hud.sectorTime)}
             </div>
           </div>

@@ -1,93 +1,122 @@
-# Spider-Man: Rooftop Recon
+<h1>
+  <img src="./sp.gif" alt="Animated Spider-Man" width="120" align="left">
+  Spider-Man: Rooftop Recon
+</h1>
 
-A browser-based, 2D action-platformer set across five New York sectors. Explore rooftops, swing between web anchors, fight enemy patrols, collect upgrades, and take on a boss in each sector—with Venom waiting at the finale.
+**A rain-soaked, side-scrolling action-platformer about web-swinging, tactical combat, and keeping New York safe.**
+
+Explore five handcrafted sectors, uncover hidden supplies and artifacts, outmaneuver patrols, and take on a sector boss. Your mission ends at the bell tower, where Venom is waiting.
+
+<br clear="left">
+
+## At a glance
+
+- **Genre:** 2D action-platformer
+- **Built with:** React, TypeScript, HTML Canvas, and Vite
+- **Play:** In a modern desktop browser
+- **Campaign:** Five sectors, each with its own objectives, enemies, and boss encounter
+- **Backend:** None required
 
 ## Screenshots
 
-| Title screen | Story intro |
-| --- | --- |
+| Title screen | Story introduction |
+|:---:|:---:|
 | ![Rooftop Recon title screen](docs/screenshots/title-screen.png) | ![Story introduction panel](docs/screenshots/story-panel.png) |
 
 ### In-game
 
-![Rooftop Recon gameplay in Sector 01](docs/screenshots/gameplay.png)
+![Gameplay in Sector 01: Queens Park Overpass](docs/screenshots/gameplay.png)
 
-## Features
+## Gameplay
 
-- **Five handcrafted sectors:** Queens Park Overpass, Midtown Rooftop District, Oscorp Citadel Spire, Oscorp Laser Foundry, and St. Patrick's Bell Tower.
-- **Traversal and combat:** Run, jump, wall-climb, web-swing, fire web shots, and chain melee attacks.
-- **Sector objectives:** Recover data cores, open chests, hack terminals, disable laser gates, break crates, and ring sonic bells.
-- **Boss encounters:** Face Kurogane, Kage, Medusa, Shiro-Oni, and Venom.
-- **Progression:** Find artifact cards and choose upgrades between sectors.
-- **Story panels, HUD, pause menu, and audio controls.**
+Each sector is a connected rooftop platforming level with multiple routes, enemies, optional rewards, and a boss arena. Navigate the terrain on foot or in the air, use web anchors to swing across gaps, and decide when to fight, flank, or move past a patrol.
 
-## How to play
+### The mission loop
 
-Choose **Start Mission** to view the six-panel story introduction, or **Skip Story** to begin Sector 01 immediately. Follow the objective shown for each sector, explore for supplies and artifacts, and defeat its boss to advance. The final sector ends with the Venom encounter.
+1. **Traverse the rooftops.** Run, jump, wall-climb, and swing from nearby anchors. Web-swinging and web shots use web cartridges, which replenish over time.
+2. **Scout and engage.** Use Spider-Sense to reveal nearby threats and points of interest. Chain melee attacks, bind enemies with web shots, or approach from behind for stealth takedowns.
+3. **Complete sector objectives.** Recover the required data cores and handle the sector's additional challenges, such as hacking terminals, disabling laser gates, or ringing sonic bells. Search chests and break crates for useful rewards.
+4. **Defeat the sector boss.** The exit stays locked until the sector's data cores are collected and its boss is defeated.
+5. **Adapt for the next sector.** After clearing a sector, choose a tactical upgrade. Upgrade choices improve health, web capacity, web recharge, or stealth damage, and carry into later sectors.
 
-| Action | Controls |
-| --- | --- |
-| Move | `A` / `D` or `←` / `→` |
-| Jump / wall-climb | `Space` or `W` / `↑` |
-| Web-swing (while airborne) | Hold `E` or `Shift` near a web anchor |
-| Melee attack | `Z`, `J`, or left-click |
-| Shoot a web | `X`, `K`, or right-click |
-| Interact with nearby objects | `S`, `F`, or `↓` |
-| Spider-Sense | `Q` or `C` |
-| Pause / resume | `Esc` or `P` |
-| Toggle music | `M` or the audio button |
+The campaign spans **Queens Park Overpass**, **Midtown Rooftop District**, **Oscorp Citadel Spire**, **Oscorp Laser Foundry**, and **St. Patrick's Bell Tower**. Each ends in a boss fight, with Venom as the final opponent.
 
-Web-swinging and web shots consume web fluid. Use melee combos to fight up close; web shots can bind enemies and help create an opening. Nearby chests, terminals, bells, benches, and fountains can be activated with the interaction key. On-screen prompts provide additional sector-specific guidance.
+## Controls
+
+| Action | Keyboard | Mouse |
+|:--|:--|:--|
+| Move | `A` / `D` or `←` / `→` | — |
+| Jump / wall-climb | `Space`, `W`, or `↑` | — |
+| Web-swing (while airborne, near an anchor) | Hold `E` or `Shift` | — |
+| Melee attack | `Z` or `J` | Left-click |
+| Shoot a web | `X` or `K` | Right-click |
+| Interact with nearby objects | `S`, `F`, or `↓` | — |
+| Spider-Sense | `Q` or `C` | — |
+| Pause / resume | `Esc` or `P` | — |
+| Toggle music | `M` | Use the audio button |
+
+On-screen prompts provide reminders for nearby interactions and sector objectives.
 
 ## Run locally
 
 ### Requirements
 
-- Node.js **20.19+** or **22.12+**
+- [Node.js](https://nodejs.org/) **20.19+** or **22.12+**
 - npm
 
-### Start the development server
+### Install and start
 
 ```bash
 npm install --legacy-peer-deps
 npm run dev
 ```
 
-Open the URL printed by Vite (normally [http://localhost:3000](http://localhost:3000)).
+Open the local URL printed by Vite (by default, [http://localhost:3000](http://localhost:3000)).
 
-> The current dependency manifest has an `esbuild`/Vite peer-version mismatch, so npm's legacy peer resolution is needed for installation. No Gemini API key or backend service is required to run the game.
+> **Why `--legacy-peer-deps`?** The current dependency manifest has an `esbuild` / Vite peer-version mismatch. This install option resolves it without changing the project's dependency declarations.
 
-### Build and check
+### Type-check and build
 
 ```bash
-npm run lint   # TypeScript check
-npm run build  # Production build in dist/
-npm run preview
+npm run lint    # TypeScript check
+npm run build   # Production build in dist/
+npm run preview # Serve the production build locally
 ```
 
-## How the application works
+No API key, server, or external game service is needed to play.
 
-The app is a client-side React and TypeScript game. React renders the title, story, HUD, pause, and progression screens. The game world itself is drawn to an HTML canvas by `SpiderGameEngine`, which updates player movement, collisions, enemies, projectiles, objectives, and sector state in its animation loop. The engine sends HUD snapshots to React so the interface stays in sync with gameplay.
+## How it works
 
-Sector layouts and objectives are assembled in `src/game/levels.ts`. Sprite and tile paths and frame definitions live in `src/game/assets.ts`, while `src/game/audio.ts` handles sound and music. The game art and audio are served from `public/assets/`.
+The game is a client-side React and TypeScript application. React manages the title and story screens, HUD, pause and results screens, and between-sector upgrade selection. The playable world is rendered to an HTML canvas by `SpiderGameEngine`.
+
+The engine runs the animation loop and coordinates input, player physics, tile collisions, camera movement, enemy and boss behavior, projectiles, pickups, objectives, and sector transitions. It publishes HUD snapshots to React, keeping the interface synchronized with the live game state. Sector layouts are assembled from data-driven configurations, while sprite sheets, animations, dialogue artwork, and sound are loaded by dedicated game modules.
+
+### Game logic at a glance
+
+- **Movement and traversal:** acceleration-based movement, jumping, wall-climbing, collision-aware platforms, and rope-like swinging around configured web anchors.
+- **Combat and stealth:** timed melee combos, limited-ammo web projectiles, enemy alert states, damage and invulnerability handling, and bonus damage for ambushes.
+- **Resources and exploration:** health and web cartridges, collectible data cores, chests, artifact cards, breakable crates, and interactable mission objects.
+- **Objectives and progression:** each sector defines its own map, collectibles, hazards, interactions, and boss. The engine unlocks the exit when the required cores and boss are cleared, then advances the campaign after the player reaches it.
+- **Run state:** pause, sector restart, game over, and campaign victory are handled as explicit game states.
 
 ## Project structure
 
 ```text
 src/
-  App.tsx          React screens and HUD
+  App.tsx          React screens, HUD, and upgrade selection
   main.tsx         Application entry point
   index.css        Global styles
   game/
-    engine.ts      Canvas game loop and gameplay systems
+    engine.ts      Canvas loop and gameplay systems
     levels.ts      Five sector maps and objectives
-    assets.ts      Sprite, tile, and artifact definitions
-    audio.ts       Sound effects and background music
-    types.ts       Game entities and state types
+    assets.ts      Sprite, animation, and story asset definitions
+    audio.ts       Sound effects and music
+    types.ts       Game entity and state types
 public/
   assets/          Game artwork, sprites, and audio
 docs/
   screenshots/     README screenshots
+sp.gif             Animated README title artwork
 ```
 
 ## Credits and disclaimer
